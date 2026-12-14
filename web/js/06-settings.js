@@ -7,6 +7,7 @@ function viewSettings() {
   return `<div class="steps">
     ${uiCard()}
     ${backupCard()}
+    ${packsCard()}
     <section class="card"><h3>Đường dẫn</h3><div class="formgrid">
       ${f('list_dir', 'Thư mục chứa 4 file Excel', 'Có thể ghi đường dẫn tương đối (ví dụ lists) hoặc đầy đủ (ví dụ C:\\cmd).')}
       ${f('script_path', 'Đường dẫn script trên máy học sinh', 'Dùng khi sao chép lệnh để dán vào Veyon.')}

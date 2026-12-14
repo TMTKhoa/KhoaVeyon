@@ -10,7 +10,7 @@ Chương trình chạy trên **máy giáo viên (máy chủ Veyon)**, giao diệ
 
 > Chương trình không thay thế Veyon. Nó dùng Veyon để ra lệnh, và dùng file `KhoaVeyonServices.bat` đã cài trên các máy học sinh.
 
-**Phiên bản hiện tại: 6.8.0** (xem [kv/paths.py](kv/paths.py), biến `VERSION`, là nguồn số bản chính thức)
+**Phiên bản hiện tại: 6.9.0** (xem [kv/paths.py](kv/paths.py), biến `VERSION`, là nguồn số bản chính thức)
 
 ## Thiết lập ban đầu (tự động)
 
@@ -676,3 +676,7 @@ Tối ưu nhỏ, không đổi hành vi: bảng Trạng thái máy dò cổng Ve
 
 ## 6.8.0
 - **Nút “Bỏ hỏi UAC cho UniKey” trên trang Desktop học sinh:** không cần tự viết lệnh rồi phân phối. Trợ lý học sinh tìm tệp `.exe` đã nhập (mặc định `UniKeyNT.exe`, `UniKey.exe`) trong Program Files, ProgramData, Desktop, Downloads, Documents, `C:\cmd` và gốc ổ C (sâu tối đa 2 đến 3 cấp), rồi đặt lớp tương thích `~ RUNASINVOKER` cho tài khoản học sinh (HKCU, không cần quyền quản trị). Có tùy chọn gỡ lại. Chỉ hợp với phần mềm không thật sự cần quyền quản trị; ghi kết quả trong `student.log` (dòng `uac fix`).
+
+## 6.9.0
+- **Gói danh sách trên GitHub (Cài đặt):** dùng chung các danh sách Excel (trang cho phép, chặn ứng dụng, giữ ứng dụng, chặn AI, kể cả bản riêng theo lớp) giữa nhiều trường. Nhập kho GitHub, thư mục (mỗi trường một thư mục nếu muốn) và nhánh, bấm “Kiểm tra gói” để xem từng tệp sẽ thêm bao nhiêu dòng, chọn tệp muốn lấy rồi “Gộp về máy này”.
+- **Chỉ gộp, không ghi đè:** chỉ thêm dòng chưa có (không phân biệt hoa thường), giữ dòng và ghi chú của máy này; bản cũ sao lưu vào `lists-cu`. “Gộp lên GitHub” cũng gộp vào bản trên GitHub (API Contents) nên không mất dòng của trường khác; cần token có quyền ghi (Contents: Read and write), lưu ở `~/.khoaveyon/pack_token`, không nằm trong thư mục chương trình. Đọc từ kho công khai không cần token. Máy học sinh vẫn nhận danh sách từ máy giáo viên như cũ.
