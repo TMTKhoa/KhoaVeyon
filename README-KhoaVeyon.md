@@ -10,7 +10,7 @@ Chương trình chạy trên **máy giáo viên (máy chủ Veyon)**, giao diệ
 
 > Chương trình không thay thế Veyon. Nó dùng Veyon để ra lệnh, và dùng file `KhoaVeyonServices.bat` đã cài trên các máy học sinh.
 
-**Phiên bản hiện tại: 6.1.0** (xem [kv/paths.py](kv/paths.py), biến `VERSION`, là nguồn số bản chính thức)
+**Phiên bản hiện tại: 6.2.0** (xem [kv/paths.py](kv/paths.py), biến `VERSION`, là nguồn số bản chính thức)
 
 ## Thiết lập ban đầu (tự động)
 
@@ -637,3 +637,6 @@ Tối ưu nhỏ, không đổi hành vi: bảng Trạng thái máy dò cổng Ve
 - **Gộp "Hình nền máy học sinh" (Tương tác) vào trang Desktop học sinh:** một màn hình giả lập có tiêu đề, tên em và icon; một bộ điều khiển hình nền; nút gửi xuống làm tuần tự (thiết kế, khóa Desktop, rồi hình nền có tên em).
 - **Mẫu đã lưu gồm cả hình nền lẫn bố cục icon:** thêm Đổi tên (liên kết chế độ tự động tự cập nhật theo) và hỏi xác nhận khi ghi đè. Mẫu cũ vẫn dùng được.
 - Sửa lỗi ô chọn lớp ở hình nền hiện `[object Object]`.
+
+## 6.2.0
+- **Gọn trang Tương tác:** mỗi khối là một mục bấm để mở/đóng (nhớ trạng thái; mặc định mở Giơ tay, Nhắn tin, Bốc thăm), mô tả dài chuyển thành dấu “?” (rê chuột để đọc), hai công tắc giơ tay / thanh hỗ trợ nằm cùng một hàng.

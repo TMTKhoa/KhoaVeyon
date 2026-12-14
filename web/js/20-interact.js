@@ -36,6 +36,20 @@ async function pollInteract() {
 }
 setInterval(pollInteract, 2500);
 
+/* Gọn trang: mỗi khối là một mục xếp lại được (nhớ trạng thái), mô tả dài chuyển thành dấu “?” */
+S.ixOpen = S.ixOpen || {};
+const IX_OPEN_DEFAULT = ['✋', 'Nhắn tin', '🎲'];
+function ixFold(html) {
+  return html.replace(/<section class="card"><h3>([\s\S]*?)<\/h3>([\s\S]*?)<\/section>/g, (m, title, rest) => {
+    const id = title.replace(/<[^>]*>/g, '').trim().slice(0, 24);
+    let tip = '';
+    rest = rest.replace(/<p class="sub">([\s\S]*?)<\/p>/, (mm, t) => { tip = t.replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim(); return ''; });
+    const open = id in S.ixOpen ? S.ixOpen[id] : IX_OPEN_DEFAULT.some(k => id.startsWith(k));
+    return `<section class="card"><details class="fold" data-fold="${esc(id)}" ${open ? 'open' : ''}><summary><h3 style="display:inline-block;margin:0">${title}</h3>${tip ? ` <span class="qm" title="${esc(tip)}" style="cursor:help;border:1px solid currentColor;border-radius:50%;padding:0 6px;font-size:12px;opacity:.7">?</span>` : ''}</summary><div style="margin-top:10px">${rest}</div></details></section>`;
+  });
+}
+document.addEventListener('toggle', e => { const d = e.target; if (d && d.dataset && d.dataset.fold) S.ixOpen[d.dataset.fold] = d.open; }, true);
+
 function viewInteract() {
   const I = S.interact, u = S.istat;
   const hands = I.hands.length
@@ -52,10 +66,11 @@ function viewInteract() {
       : `<tr><td><b>${esc(r.name || r.host)}</b>${r.name ? `<div class="muted" style="font-size:12px">${esc(r.host)}</div>` : ''}</td><td>${esc(fmtDur(r.total))}</td><td>${r.procs.map(p => `${esc(p.name)} <span class="muted">${esc(fmtDur(p.sec))}</span>`).join('<br>')}</td><td style="font-size:12.5px">${r.titles.slice(0, 3).map(p => `${esc(p.name.slice(0, 70))} <span class="muted">${esc(fmtDur(p.sec))}</span>`).join('<br>')}</td></tr>`).join('')}</tbody></table>
       <div class="row" style="margin-top:8px"><button class="btn ghost sm" data-ix="usagecsv">⬇ Xuất CSV</button></div>`;
   }
-  return `<div class="stack">
+  return ixFold(`<div class="stack">
     <section class="card"><h3>✋ Học sinh giơ tay <span class="badge">${I.hands.length}</span></h3>
-      <label class="switch" style="margin-bottom:8px"><input type="checkbox" data-ev="handopt" ${I.hand_enabled === false ? '' : 'checked'}><span class="tr"></span><span>Cho phép học sinh giơ tay (tắt thì nút “Giơ tay” biến mất trên máy học sinh, chỉ còn “Nộp bài”)</span></label>
-      <label class="switch" style="margin-bottom:8px"><input type="checkbox" data-ev="baropt" ${I.bar_enabled === false ? '' : 'checked'}><span class="tr"></span><span>Hiện thanh hỗ trợ học sinh (nút xanh ở góc phải dưới màn hình). Tắt tạm khi nó che bài; học sinh không giơ tay/nộp bài bằng nút được nhưng vẫn nhận tin nhắn, khóa màn hình, bài kiểm tra từ thầy/cô)</span></label>${hands}</section>
+      <div class="row" style="flex-wrap:wrap;gap:16px;margin-bottom:8px">
+        <label class="switch" title="Tắt thì nút “Giơ tay” biến mất trên máy học sinh, chỉ còn “Nộp bài”"><input type="checkbox" data-ev="handopt" ${I.hand_enabled === false ? '' : 'checked'}><span class="tr"></span><span>Cho phép giơ tay</span></label>
+        <label class="switch" title="Thanh nút xanh ở góc phải dưới máy học sinh. Tắt tạm khi nó che bài; học sinh vẫn nhận tin nhắn, khóa màn hình, bài kiểm tra từ thầy/cô"><input type="checkbox" data-ev="baropt" ${I.bar_enabled === false ? '' : 'checked'}><span class="tr"></span><span>Hiện thanh hỗ trợ học sinh</span></label></div>${hands}</section>
     <section class="card"><h3>Nhắn tin và khóa màn hình</h3>
       <p class="sub">Gửi tới các máy đang chọn (không chọn = tất cả). Tin nhắn hiện giữa màn hình học sinh. “Khóa màn hình” phủ kín màn hình kèm lời nhắn cho đến khi bạn bấm “Mở màn hình”; đây là khóa mềm (học sinh có thể tắt bằng Task Manager), cần khóa chắc thì dùng thêm “Khóa toàn bộ” ở trang Điều khiển.</p>
       ${quickChips('#ixText')}
@@ -80,7 +95,7 @@ function viewInteract() {
     <section class="card"><h3>📊 Thống kê dùng máy</h3>
       <p class="sub">Đọc từ nhật ký hoạt động trên máy học sinh (cửa sổ nào đang ở trước, không ghi phím). Cần đã bật ghi nhật ký hoạt động.</p>
       <div class="row" style="flex-wrap:wrap"><label class="muted">Khoảng thời gian <select id="ixMin" class="xsel">${[[15, '15 phút qua'], [45, '45 phút qua (1 tiết)'], [90, '90 phút qua'], [0, 'Cả ngày hôm nay']].map(([v, t]) => `<option value="${v}" ${S.imin === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
-        <button class="btn" data-ix="usage">📊 Xem thống kê</button></div>${usage}</section></div>`;
+        <button class="btn" data-ix="usage">📊 Xem thống kê</button></div>${usage}</section></div>`);
 }
 
 document.addEventListener('click', async e => {
