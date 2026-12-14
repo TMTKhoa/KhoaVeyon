@@ -10,7 +10,7 @@ import time
 
 from concurrent.futures import ThreadPoolExecutor
 
-from .applied import applied_active
+from .applied import applied_active, applied_pending
 from .jobs import job_action
 from .network import tcp_forget, tcp_probe
 from .remote import logged_on_user
@@ -22,6 +22,8 @@ REAPPLY_LOGIN_WAIT = 300     # đợi tối đa chừng này giây cho tới khi
 REAPPLY_LOGIN_STEP = 10
 LAST_UP = {}                 # máy -> đã thấy đang bật ở lần dò trước
 REAPPLY_BUSY = set()
+PENDING_RETRY = 120          # giây: lệnh chưa tới được máy (máy chưa tắt hẳn nhưng mạng chập chờn) thử lại sau chừng này
+LIST_KEYS = ('allowpage', 'webonly', 'blockall', 'blockapp', 'blockai', 'lockall-start', 'lockrun-start', 'lockapp-start')
 REAPPLY_LOCK = threading.Lock()
 
 
@@ -45,7 +47,13 @@ def job_reapply(host, wait=REAPPLY_LOGIN_WAIT, step=REAPPLY_LOGIN_STEP):
         keys = applied_active(host)
         if not keys:
             return
-        log('[%s] máy vừa bật lại, áp lại %d hạn chế đang bật' % (host, len(keys)), 'head')
+        if any(k in LIST_KEYS for k in keys):   # máy có thể còn giữ danh sách cũ (lúc lưu danh sách hoặc vào tiết máy đang tắt/mất mạng)
+            try:
+                from .auto import sync_current_lists
+                sync_current_lists(host)
+            except Exception as e:  # noqa
+                log('[%s] không đưa được danh sách hiện tại xuống máy: %s' % (host, e), 'warn')
+        log('[%s] máy vừa bật lại, áp lại %d lệnh (hạn chế đang bật hoặc lệnh chưa gửi tới được)' % (host, len(keys)), 'head')
         for k in keys:
             job_action(k, [host])
     finally:
@@ -69,7 +77,8 @@ def reapply_tick(probe=tcp_probe, starter=start_job):
     with ThreadPoolExecutor(max_workers=min(32, len(watched))) as ex:   # dò song song: nhiều máy tắt không làm chậm vòng theo dõi
         ups = list(ex.map(lambda h: bool(probe(*split_host_port(h), 0.8)), watched))
     for h, up in zip(watched, ups):
-        if came_back(LAST_UP, h, up):
+        retry = up and any(age >= PENDING_RETRY for _, age in applied_pending(h))
+        if came_back(LAST_UP, h, up) or retry:
             with REAPPLY_LOCK:
                 if h in REAPPLY_BUSY:
                     continue

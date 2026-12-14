@@ -115,6 +115,24 @@ def job_mode_lists(how, lists, hosts):
         shutil.rmtree(tmp, ignore_errors=True)
 
 
+def sync_current_lists(host):
+    """Đưa xuống một máy đúng các danh sách đang dùng lúc này: bản riêng của chế độ lớp đang có tiết, còn lại là danh sách chính.
+    Dùng khi máy vừa có mặt lại, vì lúc giáo viên lưu danh sách hoặc lúc vào tiết máy đang tắt/mất mạng nên còn giữ bản cũ."""
+    try:
+        cur = (school_now().get('current') or {}).get('cls', '')
+    except Exception:  # noqa
+        cur = ''
+    with AUTO_LOCK:
+        enabled = AUTO['enabled']
+    mode = auto_mode_for(cur) if (cur and enabled) else ''
+    with AUTO_LOCK:
+        lists = dict((AUTO['modes'].get(mode) or {}).get('lists') or {}) if mode else {}
+    pushed = {k: v for k, v in lists.items() if k in LISTS}
+    job_mode_lists('push', pushed, [host]) if pushed else None
+    rest = {k: '' for k in LISTS if k not in pushed}
+    job_mode_lists('restore', rest, [host])
+
+
 def job_auto_keys(steps, hosts, reason):
     """steps: lệnh (chuỗi) hoặc ('push'|'restore', {loại danh sách: tên bản riêng}) chạy lần lượt trên các máy đang bật."""
     online = [h for h in hosts if tcp_open(*split_host_port(h), 1.5)]

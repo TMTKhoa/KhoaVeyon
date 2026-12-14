@@ -10,7 +10,7 @@ Chương trình chạy trên **máy giáo viên (máy chủ Veyon)**, giao diệ
 
 > Chương trình không thay thế Veyon. Nó dùng Veyon để ra lệnh, và dùng file `KhoaVeyonServices.bat` đã cài trên các máy học sinh.
 
-**Phiên bản hiện tại: 6.4.1** (xem [kv/paths.py](kv/paths.py), biến `VERSION`, là nguồn số bản chính thức)
+**Phiên bản hiện tại: 6.5.0** (xem [kv/paths.py](kv/paths.py), biến `VERSION`, là nguồn số bản chính thức)
 
 ## Thiết lập ban đầu (tự động)
 
@@ -656,3 +656,9 @@ Tối ưu nhỏ, không đổi hành vi: bảng Trạng thái máy dò cổng Ve
 
 ## 6.4.1
 - **Giám sát chụp màn hình không còn làm trang web toàn màn hình (F11, bài thi chống thoát) báo động:** bảng thông báo “màn hình đã được chụp” trên máy học sinh trước đây chiếm tiêu điểm nên trình duyệt mất focus. Nay bảng hiện mà không chiếm tiêu điểm (`WS_EX_NOACTIVATE`), đã thử: cửa sổ đang ở trước không đổi khi bảng hiện. Cần bấm tắt rồi bật lại “Giám sát” để máy học sinh nhận script mới. Muốn không có bảng nào thì tắt “Báo cho học sinh biết khi bị chụp” trong cài đặt giám sát.
+
+## 6.5.0
+- **Máy mất mạng chập chờn không còn bị áp lại danh sách cũ hay hạn chế cũ:**
+  - Lệnh gửi hụt (máy tắt, mất mạng) trước đây không được ghi nhớ, nên `applied.json` vẫn giữ lệnh HẠN CHẾ cũ (ví dụ “Chỉ trang cho phép”) và áp lại khi máy có mặt trở lại, kể cả khi giáo viên đã chuyển sang “Bỏ chặn internet”. Nay mọi lệnh đều được ghi ý định ngay cả khi gửi hụt, và được gửi bù khi máy có mặt (thử tối đa 5 lần, mỗi lần cách ít nhất 2 phút).
+  - Trước khi áp lại hạn chế, chương trình đưa xuống máy đúng danh sách hiện tại (bản riêng của chế độ lớp đang có tiết, còn lại là danh sách chính), vì lúc lưu danh sách hoặc lúc vào tiết máy đang offline nên còn giữ bản cũ.
+  - Trang Điều khiển chỉ liệt kê hạn chế đã gửi thành công.

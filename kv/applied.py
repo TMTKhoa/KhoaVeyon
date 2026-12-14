@@ -40,13 +40,20 @@ def applied_load():
         pass
 
 
-def applied_record(host, key):
+MAX_TRIES = 5   # lệnh chưa gửi được tới máy (máy tắt, mất mạng) thì thử lại tối đa chừng này lần
+
+
+def applied_record(host, key, ok=True):
+    """Ghi ý định của giáo viên cho máy này. ok=False: lệnh chưa tới được máy (tắt, mất mạng) nhưng vẫn ghi để gửi lại khi máy có mặt;
+    nhờ vậy lệnh MỞ (allowall...) gửi hụt không bị lệnh HẠN CHẾ cũ trong applied.json áp lại đè lên."""
     cat = APPLY_CATS.get(key)
     if not cat:
         return
     hh, _ = split_host_port(host)
     with APPLIED_LOCK:
-        APPLIED.setdefault(hh, {})[cat[0]] = {'label': cat[1], 'on': cat[2], 'ts': int(time.time()), 'key': key}
+        old = APPLIED.get(hh, {}).get(cat[0]) or {}
+        tries = (old.get('tries', 0) + 1 if old.get('key') == key and not old.get('ok', True) else 1) if not ok else 0
+        APPLIED.setdefault(hh, {})[cat[0]] = {'label': cat[1], 'on': cat[2], 'ts': int(time.time()), 'key': key, 'ok': bool(ok), 'tries': tries}
         try:
             tmp = applied_path() + '.tmp'
             with open(tmp, 'w', encoding='utf-8') as f:
@@ -60,7 +67,7 @@ def applied_list(host):
     hh, _ = split_host_port(host)
     with APPLIED_LOCK:
         d = dict(APPLIED.get(hh) or {})
-    return [v['label'] for v in sorted(d.values(), key=lambda v: v['ts']) if v.get('on') and v.get('label')]
+    return [v['label'] for v in sorted(d.values(), key=lambda v: v['ts']) if v.get('on') and v.get('label') and v.get('ok', True)]
 
 
 def applied_active(host):
@@ -68,4 +75,13 @@ def applied_active(host):
     hh, _ = split_host_port(host)
     with APPLIED_LOCK:
         d = dict(APPLIED.get(hh) or {})
-    return [v['key'] for v in sorted(d.values(), key=lambda v: v['ts']) if v.get('on') and v.get('key')]
+    return [v['key'] for v in sorted(d.values(), key=lambda v: v['ts']) if (v.get('on') or not v.get('ok', True)) and v.get('key')]
+
+
+def applied_pending(host):
+    """[(lệnh, giây từ lần thử cuối)] các lệnh chưa gửi tới được máy và còn được thử lại."""
+    hh, _ = split_host_port(host)
+    with APPLIED_LOCK:
+        d = dict(APPLIED.get(hh) or {})
+    now = time.time()
+    return [(v['key'], now - v.get('ts', 0)) for v in d.values() if not v.get('ok', True) and v.get('tries', 0) < MAX_TRIES and v.get('key')]

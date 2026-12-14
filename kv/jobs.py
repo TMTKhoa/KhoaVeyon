@@ -27,8 +27,7 @@ def job_action(key, hosts):
             cfg = dict(CFG)
         if action_via_agent(cfg, h):   # chạy thẳng qua Agent, không cần mục Veyon
             rc, out = run_action(cfg, h, key, feature)
-            if rc == 0:
-                applied_record(h, key)
+            applied_record(h, key, rc == 0)   # gửi hụt vẫn ghi ý định, máy có mặt lại sẽ được gửi bù (kv/reapply.py)
             return rc == 0, out if rc == 0 else '(%s) %s' % (rc, out)
         try:
             with CFG_LOCK:
@@ -36,6 +35,7 @@ def job_action(key, hosts):
         except Exception as e:  # noqa
             return False, 'Lỗi mẫu lệnh: %s' % e
         if not tcp_open(hh, pp, 1.5):  # máy tắt: báo lỗi sau vài giây thay vì chờ veyon-cli hết 60 giây
+            applied_record(h, key, False)
             return False, 'máy không trả lời (đang tắt, sai tên máy hoặc Veyon Service chưa chạy)'
         rc, out = run_shell(cmd, timeout=30)
         if rc == 0:
