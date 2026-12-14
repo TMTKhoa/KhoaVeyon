@@ -22,6 +22,11 @@
   pollLog();
   pollAlerts(); setInterval(pollAlerts, 1500);
   refreshHostNames(); setInterval(refreshHostNames, 15000);
+  // Sau khi cập nhật, máy chủ khởi động lại cùng cổng và khóa: cửa sổ này tự nạp lại bản giao diện mới, không mở thêm cửa sổ
+  let kvVer = '';
+  setInterval(async () => {
+    try { const r = await api('/api/ping', undefined, {quiet: true}); if (r.version) { if (kvVer && r.version !== kvVer) location.reload(); kvVer = r.version; } } catch (e) { /* đang khởi động lại */ }
+  }, 3000);
   try { S.applock = await api('/api/applock', undefined, {quiet: true}); lockActivity(); } catch (e) { /* bỏ qua */ }
   // Quay lại cửa sổ sau khi làm việc khác (hoặc có thay đổi từ máy chủ như tự động theo tiết): nạp lại dữ liệu lớp và sơ đồ
   let syncing = false;

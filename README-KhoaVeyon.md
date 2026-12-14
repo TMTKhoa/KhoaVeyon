@@ -10,7 +10,7 @@ Chương trình chạy trên **máy giáo viên (máy chủ Veyon)**, giao diệ
 
 > Chương trình không thay thế Veyon. Nó dùng Veyon để ra lệnh, và dùng file `KhoaVeyonServices.bat` đã cài trên các máy học sinh.
 
-**Phiên bản hiện tại: 6.3.0** (xem [kv/paths.py](kv/paths.py), biến `VERSION`, là nguồn số bản chính thức)
+**Phiên bản hiện tại: 6.3.1** (xem [kv/paths.py](kv/paths.py), biến `VERSION`, là nguồn số bản chính thức)
 
 ## Thiết lập ban đầu (tự động)
 
@@ -646,3 +646,6 @@ Tối ưu nhỏ, không đổi hành vi: bảng Trạng thái máy dò cổng Ve
 - **Chế độ ngoại tuyến hạn chế:** nhập đúng mật khẩu thì dùng tiếp, nhưng chỉ chạy ứng dụng trong danh sách (mặc định Word, Excel, PowerPoint, Notepad, Calculator, Paint); nối sang mạng khác (Wi-Fi...) hoặc mở ứng dụng ngoài danh sách thì khóa lại. Mạng trở lại thì tự về bình thường. Chỉ khóa sau khi máy đã kết nối được ít nhất một lần kể từ lúc mở máy.
 - **Ghi lý do:** nhật ký bên giáo viên (data/netlock-log.jsonl, hiện ở trang Tương tác); màn hình học sinh chỉ nêu lý do chung. Sự kiện lúc mất mạng được xếp hàng và gửi bù khi có mạng.
 - Một công tắc chung để bật/tắt cho cả lớp. Chưa kiểm chứng trên máy học sinh thật; khóa này là khóa mềm (có thể tắt bằng Task Manager), nên dùng kèm “Khóa toàn bộ”.
+
+## 6.3.1
+- **Cập nhật không mở thêm cửa sổ:** sau khi cập nhật, bản mới dùng lại đúng cổng và khóa của bản cũ nên cửa sổ đang mở tự nối lại và tự nạp giao diện mới (so số bản qua `/api/ping`). Chỉ khi không có cửa sổ nào nối lại sau 12 giây mới mở cửa sổ mới. Lần cập nhật lên 6.3.1 vẫn còn mở cửa sổ mới một lần (vì bản đang chạy là bản cũ); từ lần sau không còn.

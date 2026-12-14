@@ -363,7 +363,8 @@ def api_log(q):
 def api_ping(_q=None):
     STATE['last_ping'] = time.time()
     STATE['pinged'] = True
-    return {'ok': True}
+    from .paths import VERSION
+    return {'ok': True, 'version': VERSION}
 
 
 def api_quit(_b=None):

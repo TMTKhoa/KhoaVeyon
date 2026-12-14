@@ -89,7 +89,13 @@ def watchdog(srv):
 
 def main(argv=None):
     argv = argv if argv is not None else sys.argv[1:]
+    keep = None   # (cổng, khóa) của bản cũ: bản mới dùng lại để cửa sổ đang mở tự nối lại, khỏi mở cửa sổ mới
     if '--after-update' in argv:  # bản cũ đang tắt, đợi nó nhả cổng rồi chạy bản mới
+        try:
+            with open(_info_path(), 'r', encoding='utf-8') as f:
+                keep = json.load(f)
+        except (OSError, ValueError):
+            keep = None
         for _ in range(40):
             if not existing_instance():
                 break
@@ -111,6 +117,8 @@ def main(argv=None):
     STATE['background'] = '--background' in argv   # khởi động cùng Windows: chạy ẩn, không tự thoát cho tới khi bấm Thoát
     STATE['port'] = srv.server_address[1]
     STATE['token'] = secrets.token_urlsafe(18)
+    if keep and keep.get('port') == STATE['port'] and isinstance(keep.get('token'), str) and len(keep['token']) >= 16:
+        STATE['token'] = keep['token']
     url = 'http://127.0.0.1:%d/?t=%s' % (STATE['port'], STATE['token'])
     try:
         with open(_info_path(), 'w', encoding='utf-8') as f:
@@ -154,6 +162,13 @@ def main(argv=None):
     elif '--no-browser' in argv:
         if sys.stdout:
             print(url, flush=True)
+    elif keep and STATE['token'] == keep.get('token'):
+        # vừa cập nhật: cửa sổ cũ còn mở thì nó tự nối lại (qua /api/ping); không thấy ai nối sau 12 giây thì mới mở cửa sổ mới
+        def _reopen_if_needed(t0=time.time()):
+            time.sleep(12)
+            if STATE['last_ping'] < t0:
+                open_ui(url)
+        threading.Thread(target=_reopen_if_needed, daemon=True).start()
     else:
         open_ui(url)
     try:
