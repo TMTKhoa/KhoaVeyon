@@ -212,6 +212,13 @@ def api_pack_pull(b):
     if not c['repo']:
         raise ApiError('Chưa nhập tên kho GitHub')
     remote = _remote_list(c)
+    kind = str(b.get('kind') or '')
+    if kind:
+        if kind not in LISTS:
+            raise ApiError('Loại danh sách không hợp lệ')
+        b = dict(b, names=[n for n in remote if _kind_of(n) == kind])
+        if not b['names']:
+            raise ApiError('Trên GitHub chưa có danh sách này (thư mục %s)' % c['dir'])
     names = _names(b, set(remote))
     ld = _local_dir()
     os.makedirs(ld, exist_ok=True)

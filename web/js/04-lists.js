@@ -25,6 +25,7 @@ function viewList(kind) {
         <button class="btn primary" data-act="addrow">＋ Thêm dòng</button>
         <button class="btn" data-act="paste">📋 Dán nhiều dòng</button>
         <button class="btn ghost" data-act="reload">↻ Tải lại</button>
+        <button class="btn ghost" data-act="gitsync" title="Lấy các dòng mới từ kho GitHub, chỉ thêm, không xóa">☁ Đồng bộ từ GitHub</button>
       </div>
       <div class="toolbar"><span class="muted">Bản riêng:</span><select class="xsel" id="variantSel" style="width:auto;min-width:220px"><option value="">(chọn một bản)</option>${(L.variants || []).map(v => `<option value="${esc(v)}">${esc(v)}</option>`).join('')}</select><button class="btn sm ghost" data-act="variantload">Tải vào bảng</button><button class="btn sm ghost" data-act="variantsave">Lưu bảng thành bản riêng…</button><button class="btn sm ghost" data-act="variantdel">Xóa bản đã chọn</button></div>
       ${presets ? `<div class="toolbar"><span class="muted">Thêm nhanh:</span><div class="chips">${presets}</div></div>` : ''}

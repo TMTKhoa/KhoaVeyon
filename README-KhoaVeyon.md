@@ -10,7 +10,7 @@ Chương trình chạy trên **máy giáo viên (máy chủ Veyon)**, giao diệ
 
 > Chương trình không thay thế Veyon. Nó dùng Veyon để ra lệnh, và dùng file `KhoaVeyonServices.bat` đã cài trên các máy học sinh.
 
-**Phiên bản hiện tại: 6.9.0** (xem [kv/paths.py](kv/paths.py), biến `VERSION`, là nguồn số bản chính thức)
+**Phiên bản hiện tại: 6.10.0** (xem [kv/paths.py](kv/paths.py), biến `VERSION`, là nguồn số bản chính thức)
 
 ## Thiết lập ban đầu (tự động)
 
@@ -680,3 +680,6 @@ Tối ưu nhỏ, không đổi hành vi: bảng Trạng thái máy dò cổng Ve
 ## 6.9.0
 - **Gói danh sách trên GitHub (Cài đặt):** dùng chung các danh sách Excel (trang cho phép, chặn ứng dụng, giữ ứng dụng, chặn AI, kể cả bản riêng theo lớp) giữa nhiều trường. Nhập kho GitHub, thư mục (mỗi trường một thư mục nếu muốn) và nhánh, bấm “Kiểm tra gói” để xem từng tệp sẽ thêm bao nhiêu dòng, chọn tệp muốn lấy rồi “Gộp về máy này”.
 - **Chỉ gộp, không ghi đè:** chỉ thêm dòng chưa có (không phân biệt hoa thường), giữ dòng và ghi chú của máy này; bản cũ sao lưu vào `lists-cu`. “Gộp lên GitHub” cũng gộp vào bản trên GitHub (API Contents) nên không mất dòng của trường khác; cần token có quyền ghi (Contents: Read and write), lưu ở `~/.khoaveyon/pack_token`, không nằm trong thư mục chương trình. Đọc từ kho công khai không cần token. Máy học sinh vẫn nhận danh sách từ máy giáo viên như cũ.
+
+## 6.10.0
+- Trang các danh sách (chặn/cho phép): thêm nút "☁ Đồng bộ từ GitHub", chỉ gộp thêm dòng mới của danh sách đó từ kho đã cấu hình ở Cài đặt, không xóa hay ghi đè.

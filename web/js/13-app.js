@@ -242,6 +242,17 @@ document.addEventListener('click', async e => {
       try { await loadList(kind); render(); toast('Đã tải lại từ file', 'ok'); } catch (err) { toast(err.message, 'err'); }
       break;
     }
+    case 'gitsync': {
+      if (S.lists[kind].dirty && !(await modal({title: 'Đồng bộ từ GitHub?', html: 'Bảng đang có thay đổi chưa lưu và sẽ bị thay bằng bản gộp. Hãy lưu trước nếu cần.', ok: 'Vẫn đồng bộ', danger: true}))) break;
+      try {
+        toast('Đang lấy từ GitHub...');
+        const r = await api('/api/pack_pull', {kind});
+        const add = r.results.reduce((a, x) => a + x.added, 0);
+        await loadList(kind); render();
+        toast(add ? `Đã thêm ${add} dòng mới từ GitHub. Bấm "Lưu và áp dụng" để gửi xuống máy học sinh` : 'Đã đủ, GitHub không có dòng mới', add ? 'ok' : 'warn');
+      } catch (err) { toast(err.message, 'err'); }
+      break;
+    }
     case 'save': saveList(kind, false); break;
     case 'saveapply': saveList(kind, true); break;
     case 'mode': await saveCfg({dist_mode: el.dataset.v}); render(); break;
