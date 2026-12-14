@@ -2086,11 +2086,20 @@ while (-not (Test-Path `$stop)) {
                     if (Test-Path -LiteralPath $v) { New-ItemProperty -LiteralPath $v -Name 'ProgrammaticAccessOnly' -Value '' -PropertyType String -Force | Out-Null }
                 }
             } catch { Log ('DESKLOCK: cannot hide Set-as-background menu: ' + $_.Exception.Message) }
+            try {   # An "New", "Personalize", "Display settings" khoi menu chuot phai (chuot phai van dung duoc, View/Sort do guard ghim lai)
+                $blk = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Shell Extensions\Blocked'
+                if (-not (Test-Path $blk)) { New-Item -Path $blk -Force | Out-Null }
+                New-ItemProperty -Path $blk -Name '{D969A300-E7FF-11d0-A93B-00A0C90F2719}' -Value 'KhoaVeyon' -PropertyType String -Force | Out-Null
+                foreach ($vn in @('Personalize', 'Display')) {
+                    $vk = 'HKLM:\SOFTWARE\Classes\DesktopBackground\Shell\' + $vn
+                    if (Test-Path -LiteralPath $vk) { New-ItemProperty -LiteralPath $vk -Name 'ProgrammaticAccessOnly' -Value '' -PropertyType String -Force | Out-Null }
+                }
+            } catch { Log ('DESKLOCK: cannot hide New/Personalize/Display menu items: ' + $_.Exception.Message) }
             try {   # an trang Personalization / Background / Themes trong Cai dat Windows (chi khi chua ai dat chinh sach nay)
                 $spv = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\Explorer'
                 $cur = (Get-ItemProperty -Path $spv -Name SettingsPageVisibility -ErrorAction SilentlyContinue).SettingsPageVisibility
-                $ours = 'hide:personalization;personalization-background;themes;personalization-colors'
-                if (-not $cur -or $cur -eq $ours) {
+                $ours = 'hide:personalization;personalization-background;themes;personalization-colors;easeofaccess-display;easeofaccess-cursorandpointersize;easeofaccess-colorfilter;easeofaccess-highcontrast;easeofaccess-magnifier;display'
+                if (-not $cur -or $cur -eq $ours -or $cur -eq 'hide:personalization;personalization-background;themes;personalization-colors') {
                     if (-not (Test-Path $spv)) { New-Item -Path $spv -Force | Out-Null }
                     New-ItemProperty -Path $spv -Name SettingsPageVisibility -Value $ours -PropertyType String -Force | Out-Null
                 }
@@ -2199,6 +2208,9 @@ public static class KvDesk
     public static string Wall() { StringBuilder sb = new StringBuilder(520); GetWallRaw(0x73, 520, sb, 0); return sb.ToString(); }
 
     // Lam moi Desktop (nhu bam F5) de icon he thong vua an bien mat ngay
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr SendMessageTimeout(IntPtr h, uint m, IntPtr w, string l, uint f, uint t, out IntPtr r);
+    // Bao cho Windows biet cai dat vua doi (co chu...) de co hieu luc ngay, khong can dang nhap lai
+    public static void Broadcast(string what) { IntPtr r; SendMessageTimeout(new IntPtr(0xFFFF), 0x1A, IntPtr.Zero, what, 2, 1500, out r); }
     public static void Refresh()
     {
         IntPtr lv = DesktopList(); if (lv == IntPtr.Zero) return;
@@ -2321,8 +2333,23 @@ function Apply-Pol {
     Set-Reg "$polx\Explorer" 'NoThemesTab' 1 'DWord'
     Set-Reg "$polx\System" 'NoDispBackgroundPage' 1 'DWord'   # trang chon nen cua Display
     Set-Reg "$polx\System" 'NoDispCPL' 1 'DWord'              # tat han Display / Personalization kieu cu
-    Set-Reg "$polx\Explorer" 'NoViewContextMenu' 1 'DWord'
+    Remove-ItemProperty -Path "$polx\Explorer" -Name NoViewContextMenu -ErrorAction SilentlyContinue   # chuot phai dung lai duoc (ban cu tat han)
     foreach ($pn in @('NewStartPanel', 'ClassicStartMenu')) { foreach ($g in $hideGuids) { Set-Reg "$hideKey\$pn" $g 1 'DWord' } }
+}
+# Cai dat Ease of Access: co chu, bo loc mau, kinh lup bi hoc sinh doi thi dua ve mac dinh (chay cung nhip Apply-Pol, 20 giay mot lan)
+function Fix-Access {
+    try {
+        $ak = 'HKCU:\Software\Microsoft\Accessibility'
+        $ts = (Get-ItemProperty -Path $ak -Name TextScaleFactor -ErrorAction SilentlyContinue).TextScaleFactor
+        if ($null -ne $ts -and [int]$ts -ne 100) {
+            Set-ItemProperty -Path $ak -Name TextScaleFactor -Value 100 -Type DWord
+            [KvDesk]::Broadcast('TextScaleFactor')
+        }
+        $cf = 'HKCU:\Software\Microsoft\ColorFiltering'
+        $ca = (Get-ItemProperty -Path $cf -Name Active -ErrorAction SilentlyContinue).Active
+        if ($ca -eq 1) { Set-ItemProperty -Path $cf -Name Active -Value 0 -Type DWord }
+        Get-Process -Name Magnify -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+    } catch {}
 }
 function Clear-Pol {
     Remove-ItemProperty -Path "$polx\ActiveDesktop" -Name NoChangingWallPaper -ErrorAction SilentlyContinue
@@ -2372,8 +2399,8 @@ while (Test-Path -LiteralPath $flag) {
     }
     $applied = $false
     if ($stamp) { try { $applied = (((Get-Content -LiteralPath $mark -Raw -ErrorAction Stop) + '').Trim() -eq $stamp) } catch {} }
-    if ($c -and -not $polDone) { Apply-Pol; [KvDesk]::Refresh(); $polDone = $true }
-    elseif ($c -and $tick % 10 -eq 3) { Apply-Pol }   # 20 giay mot lan   # tro ly hoc sinh co the go chinh sach hinh nen khi tra hinh nen cu: dat lai
+    if ($c -and -not $polDone) { Apply-Pol; Fix-Access; [KvDesk]::Refresh(); $polDone = $true }
+    elseif ($c -and $tick % 10 -eq 3) { Apply-Pol; Fix-Access }   # 20 giay mot lan   # tro ly hoc sinh co the go chinh sach hinh nen khi tra hinh nen cu: dat lai
     if ($c -and $stamp -and -not $applied -and $tries -eq 0) { [KvDesk]::Reset() }   # thiet ke moi: dat va khoa lai tu dau
     # Hinh nen duoc giu theo thu tu uu tien: (1) hinh nen theo tiet ma trang Tuong tac vua gui (trang tro ly hoc sinh ve ra wall.png va ghi wall-orig.txt
     # trong luc dang dung), (2) hinh nen trong thiet ke Desktop. Hoc sinh doi bang cach nao cung bi dat lai; hai he thong khong tranh nhau.
@@ -2479,10 +2506,11 @@ Clear-Pol
         try {   # tra lai trang Personalization trong Cai dat (chi go neu gia tri do chinh KhoaVeyon dat)
             $spv = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\Explorer'
             $cur = (Get-ItemProperty -Path $spv -Name SettingsPageVisibility -ErrorAction SilentlyContinue).SettingsPageVisibility
-            if ($cur -eq 'hide:personalization;personalization-background;themes;personalization-colors') { Remove-ItemProperty -Path $spv -Name SettingsPageVisibility -ErrorAction SilentlyContinue }
+            if ($cur -eq 'hide:personalization;personalization-background;themes;personalization-colors;easeofaccess-display;easeofaccess-cursorandpointersize;easeofaccess-colorfilter;easeofaccess-highcontrast;easeofaccess-magnifier;display' -or $cur -eq 'hide:personalization;personalization-background;themes;personalization-colors') { Remove-ItemProperty -Path $spv -Name SettingsPageVisibility -ErrorAction SilentlyContinue }
         } catch {}
         try {   # tra lai muc "Set as desktop background" trong menu chuot phai
-            Remove-ItemProperty -Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Shell Extensions\Blocked' -Name '{FFE2A43C-56B9-4bf5-9A79-CC6D4285608A}' -ErrorAction SilentlyContinue
+            Remove-ItemProperty -Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Shell Extensions\Blocked' -Name '{FFE2A43C-56B9-4bf5-9A79-CC6D4285608A}', '{D969A300-E7FF-11d0-A93B-00A0C90F2719}' -ErrorAction SilentlyContinue
+            foreach ($vn in @('Personalize', 'Display')) { Remove-ItemProperty -LiteralPath ('HKLM:\SOFTWARE\Classes\DesktopBackground\Shell\' + $vn) -Name 'ProgrammaticAccessOnly' -ErrorAction SilentlyContinue }
             foreach ($k in @(Get-ChildItem 'HKLM:\SOFTWARE\Classes\SystemFileAssociations' -ErrorAction SilentlyContinue)) {
                 $v = Join-Path $k.PSPath 'shell\setdesktopwallpaper'
                 if (Test-Path -LiteralPath $v) { Remove-ItemProperty -LiteralPath $v -Name 'ProgrammaticAccessOnly' -ErrorAction SilentlyContinue }
