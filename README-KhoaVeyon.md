@@ -10,7 +10,9 @@ Chương trình chạy trên **máy giáo viên (máy chủ Veyon)**, giao diệ
 
 > Chương trình không thay thế Veyon. Nó dùng Veyon để ra lệnh, và dùng file `KhoaVeyonServices.bat` đã cài trên các máy học sinh.
 
-**Phiên bản hiện tại: 6.11.4** (xem [kv/paths.py](kv/paths.py), biến `VERSION`, là nguồn số bản chính thức)
+**Tác giả:** Trần Mạc Tư Khoa
+
+**Phiên bản hiện tại: 6.11.5** (xem [kv/paths.py](kv/paths.py), biến `VERSION`, là nguồn số bản chính thức)
 
 ## Thiết lập ban đầu (tự động)
 
@@ -698,5 +700,8 @@ Tối ưu nhỏ, không đổi hành vi: bảng Trạng thái máy dò cổng Ve
 ## 6.11.3
 - Máy học sinh: sau khi trình duyệt bị đóng cưỡng bức (khóa ứng dụng, chặn web, chặn AI...), dịch vụ đánh dấu lại lần thoát là bình thường trong hồ sơ Chrome/Edge/Brave nên mở link bằng Veyon không còn hiện khung "Khôi phục trang".
 
-## 6.11.4
+## 6.11.5
 - Khóa Desktop: Control Panel chỉ còn 1 mục vô hại (chính sách RestrictCpl) và tiến trình control.exe bị đóng; Settings vẫn dùng được. Mở khóa thì trả lại.
+
+## 6.11.5
+- Thêm mục tác giả (Trần Mạc Tư Khoa) ở chân menu và trong README.

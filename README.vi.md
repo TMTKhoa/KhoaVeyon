@@ -11,7 +11,9 @@
 
 > KhoaVeyon không thay thế Veyon. Nó điều khiển Veyon (và Agent nhỏ của riêng mình) qua giao diện dễ dùng hơn.
 
-**Phiên bản hiện tại: 6.11.4** (xem [kv/paths.py](kv/paths.py), biến `VERSION`, là nguồn số bản chính thức)
+**Tác giả:** Trần Mạc Tư Khoa
+
+**Phiên bản hiện tại: 6.11.5** (xem [kv/paths.py](kv/paths.py), biến `VERSION`, là nguồn số bản chính thức)
 
 ## Tính năng
 
