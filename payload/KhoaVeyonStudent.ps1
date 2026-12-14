@@ -848,6 +848,181 @@ try {
     $clockTimer.Add_Tick({ try { Tick-Timer } catch { } })
     $clockTimer.Start()
 
+    # ---------- khóa khi mất mạng (cấu hình do giáo viên gửi: netlock.json, mật khẩu chỉ có muối + băm SHA-256) ----------
+    $NlFile = Join-Path $Root 'netlock.json'
+    $script:nl = @{ on = $false; salt = ''; hash = ''; grace = 120; apps = @('winword', 'excel', 'powerpnt', 'notepad', 'calc', 'mspaint', 'explorer'); until = 'shutdown' }
+    $script:nlState = 'normal'            # normal | locked | exempt (đã mở khóa, chạy hạn chế)
+    $script:nlArmed = $false              # chỉ khóa sau khi đã kết nối được ít nhất một lần kể từ lúc mở máy
+    $script:nlLastOk = [DateTime]::Now
+    $script:nlNextCheck = [DateTime]::Now.AddSeconds(5)
+    $script:nlJit = Get-Random -Minimum 0 -Maximum 20
+    $script:nlLastLink = [DateTime]::MinValue
+    $script:nlCheck = $null
+    $script:nlForms = @(); $script:nlAllow = $false; $script:nlPw = $null; $script:nlMsg = $null
+    $script:nlWrong = 0; $script:nlBan = [DateTime]::MinValue
+    $script:nlExemptEnd = [DateTime]::MaxValue; $script:nlBadApp = 0; $script:nlFailEth = 0
+
+    function Load-NlCfg {
+        try {
+            if (Test-Path -LiteralPath $NlFile) {
+                $c = Get-Content -LiteralPath $NlFile -Raw -Encoding UTF8 | ConvertFrom-Json
+                $script:nl.on = ($c.on -eq $true); $script:nl.salt = [string]$c.salt; $script:nl.hash = [string]$c.hash
+                if ($c.grace) { $script:nl.grace = [Math]::Max(60, [Math]::Min(900, [int]$c.grace)) }
+                if ($c.apps -ne $null) { $script:nl.apps = @($c.apps | ForEach-Object { ([string]$_).ToLower() }) }
+                if ($c.until) { $script:nl.until = [string]$c.until }
+            }
+        } catch { Log ('netlock cfg: ' + $_.Exception.Message) }
+    }
+    Load-NlCfg
+
+    function Send-Nl([string]$why, [string]$detail) {
+        try { Send-Event @{ t = 'netlock'; why = $why; detail = $detail; at = [int64][DateTimeOffset]::UtcNow.ToUnixTimeSeconds() } } catch { }
+    }
+    function Get-NlEndpoint {
+        try {
+            $f = Join-Path $env:ProgramFiles 'KhoaVeyon\agent.cfg'
+            foreach ($ln in (Get-Content -LiteralPath $f -ErrorAction Stop)) {
+                if ($ln -match '^\s*url\s*=\s*(\S+)') { $u = [Uri]$Matches[1]; return @{ h = $u.Host; p = $u.Port } }
+            }
+        } catch { }
+        return $null
+    }
+    # các mạng thật đang bật (bỏ ảo hóa, loopback, đường hầm): kiểu + có cổng ra ngoài hay không
+    function Get-NlNets {
+        $out = @()
+        try {
+            foreach ($n in [System.Net.NetworkInformation.NetworkInterface]::GetAllNetworkInterfaces()) {
+                if ($n.OperationalStatus -ne 'Up') { continue }
+                if ($n.NetworkInterfaceType -in 'Loopback', 'Tunnel') { continue }
+                if ($n.Description -match 'virtual|vmware|hyper-v|vbox|loopback|bluetooth|tap-|pseudo|wan miniport') { continue }
+                $gw = $false
+                try { foreach ($g in $n.GetIPProperties().GatewayAddresses) { if ($g.Address.AddressFamily -eq 'InterNetwork' -and $g.Address.ToString() -ne '0.0.0.0') { $gw = $true } } } catch { }
+                $out += @{ type = [string]$n.NetworkInterfaceType; gw = $gw; name = $n.Name }
+            }
+        } catch { }
+        return $out
+    }
+    function Nl-StartCheck {
+        $ep = Get-NlEndpoint
+        if (-not $ep) { $script:nlCheck = @{ none = $true }; return }
+        try { $c = New-Object System.Net.Sockets.TcpClient; $script:nlCheck = @{ c = $c; ar = $c.BeginConnect($ep.h, $ep.p, $null, $null); at = [DateTime]::Now } } catch { $script:nlCheck = @{ done = $false } }
+    }
+    # $null = chưa xong; $true/$false = kết quả (không biết địa chỉ giáo viên thì coi như ổn để không khóa nhầm)
+    function Nl-PollCheck {
+        $k = $script:nlCheck
+        if (-not $k) { return $null }
+        if ($k.none) { $script:nlCheck = $null; return $true }
+        if ($k.ContainsKey('done')) { $script:nlCheck = $null; return $false }
+        if ($k.ar.IsCompleted) { $ok = $false; try { $k.c.EndConnect($k.ar); $ok = $k.c.Connected } catch { }; try { $k.c.Close() } catch { }; $script:nlCheck = $null; return $ok }
+        if (([DateTime]::Now - $k.at).TotalSeconds -gt 3) { try { $k.c.Close() } catch { }; $script:nlCheck = $null; return $false }
+        return $null
+    }
+    function Close-NlForms {
+        $script:nlAllow = $true
+        foreach ($f in $script:nlForms) { try { $f.Close() } catch { } }
+        $script:nlForms = @(); $script:nlPw = $null; $script:nlMsg = $null
+        $script:nlAllow = $false
+    }
+    function Nl-Verify([string]$pw) {
+        if ([DateTime]::Now -lt $script:nlBan) { $script:nlMsg.Text = 'Nhập sai quá nhiều lần. Thử lại sau ' + [int]($script:nlBan - [DateTime]::Now).TotalSeconds + ' giây.'; return }
+        $sha = [System.Security.Cryptography.SHA256]::Create()
+        $h = ([BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($script:nl.salt + $pw))) -replace '-', '').ToLower()
+        if ($script:nl.hash -and $h -eq $script:nl.hash) {
+            $script:nlWrong = 0
+            Close-NlForms
+            $script:nlState = 'exempt'; $script:nlBadApp = 0; $script:nlFailEth = 0
+            $script:nlExemptEnd = switch ($script:nl.until) { 'lesson' { [DateTime]::Now.AddMinutes(45) } 'day' { [DateTime]::Today.AddDays(1) } default { [DateTime]::MaxValue } }
+            Send-Nl 'unlock' ''
+        } else {
+            $script:nlWrong++
+            if ($script:nlWrong -ge 5) { $script:nlWrong = 0; $script:nlBan = [DateTime]::Now.AddMinutes(5); Send-Nl 'wrongpw' ''; $script:nlMsg.Text = 'Nhập sai 5 lần. Khóa nhập mật khẩu 5 phút.' }
+            else { $script:nlMsg.Text = 'Mật khẩu chưa đúng.' }
+            $script:nlPw.Text = ''
+        }
+    }
+    function Show-NlLock([string]$text) {
+        Close-NlForms
+        $forms = @(); $first = $true
+        foreach ($s in [System.Windows.Forms.Screen]::AllScreens) {
+            $f = New-Object System.Windows.Forms.Form
+            $f.FormBorderStyle = 'None'; $f.StartPosition = 'Manual'; $f.Bounds = $s.Bounds; $f.TopMost = $true; $f.ShowInTaskbar = $false
+            $f.BackColor = [System.Drawing.Color]::FromArgb(15, 23, 42)
+            $W = $s.Bounds.Width; $H = $s.Bounds.Height
+            $l = New-Object System.Windows.Forms.Label
+            $l.Text = ('🔌 Máy đã mất kết nối mạng' + [Environment]::NewLine + $text); $l.ForeColor = [System.Drawing.Color]::White
+            $l.Font = New-Object System.Drawing.Font('Segoe UI', 30, [System.Drawing.FontStyle]::Bold); $l.TextAlign = 'MiddleCenter'
+            $l.SetBounds(0, [int]($H * 0.15), $W, [int]($H * 0.3)); $f.Controls.Add($l)
+            if ($first) {
+                $first = $false
+                $t = New-Object System.Windows.Forms.TextBox
+                $t.UseSystemPasswordChar = $true; $t.Font = New-Object System.Drawing.Font('Segoe UI', 20); $t.TextAlign = 'Center'
+                $t.SetBounds([int]($W / 2 - 160), [int]($H * 0.55), 320, 44); $f.Controls.Add($t)
+                $m = New-Object System.Windows.Forms.Label
+                $m.ForeColor = [System.Drawing.Color]::FromArgb(252, 165, 165); $m.Font = New-Object System.Drawing.Font('Segoe UI', 14); $m.TextAlign = 'MiddleCenter'
+                $m.Text = 'Giáo viên nhập mật khẩu để dùng tiếp (chỉ các ứng dụng được phép).'; $m.SetBounds(0, [int]($H * 0.55 + 56), $W, 36); $f.Controls.Add($m)
+                $b = New-Object System.Windows.Forms.Button
+                $b.Text = 'Mở khóa'; $b.Font = New-Object System.Drawing.Font('Segoe UI', 14); $b.SetBounds([int]($W / 2 - 80), [int]($H * 0.55 + 100), 160, 42)
+                $b.Add_Click({ Nl-Verify $script:nlPw.Text }); $f.Controls.Add($b); $f.AcceptButton = $b
+                $script:nlPw = $t; $script:nlMsg = $m
+            }
+            $f.Add_FormClosing({ param($sender, $e) if (-not $script:nlAllow) { $e.Cancel = $true } })
+            $f.Show(); $forms += $f
+        }
+        $script:nlForms = $forms
+        try { $script:nlPw.Focus() } catch { }
+    }
+    function Nl-Lock([string]$why, [string]$detail, [string]$text) {
+        $script:nlState = 'locked'
+        Show-NlLock $text
+        Send-Nl $why $detail
+    }
+    function Nl-Back {
+        Close-NlForms
+        if ($script:nlState -ne 'normal') { Send-Nl 'back' '' }
+        $script:nlState = 'normal'; $script:nlBadApp = 0; $script:nlFailEth = 0
+    }
+    $nlSys = @('explorer', 'searchhost', 'searchapp', 'startmenuexperiencehost', 'shellexperiencehost', 'applicationframehost', 'textinputhost', 'lockapp', 'idle', 'ctfmon', 'sihost', 'taskmgr')
+    function Nl-Tick {
+        if (-not $script:nl.on -or -not $script:nl.hash) { if ($script:nlState -ne 'normal') { Nl-Back }; return }
+        $now = [DateTime]::Now
+        foreach ($f in $script:nlForms) { try { $f.TopMost = $true } catch { } }
+        # 1) kết quả kiểm tra máy giáo viên (không chặn giao diện)
+        $r = Nl-PollCheck
+        if ($r -eq $true) {
+            $script:nlLastOk = $now; $script:nlArmed = $true; $script:nlFailEth = 0
+            if ($script:nlState -ne 'normal') { Nl-Back }
+        } elseif ($r -eq $false -and $script:nlState -eq 'exempt') { $script:nlFailEth++ }
+        # 2) tới giờ kiểm tra tiếp (60 giây một lần, lệch ngẫu nhiên để 50 máy không cùng lúc)
+        if ($now -ge $script:nlNextCheck -and -not $script:nlCheck) {
+            $script:nlNextCheck = $now.AddSeconds(60 + $script:nlJit)
+            if ((Get-NlNets).Count -gt 0) { Nl-StartCheck } else { $script:nlCheck = @{ done = $false } }   # rút dây, không có mạng nào: coi như thất bại ngay
+        }
+        # 3) quá hạn mất mạng thì khóa
+        if ($script:nlState -eq 'normal' -and $script:nlArmed -and ($now - $script:nlLastOk).TotalSeconds -ge $script:nl.grace) {
+            Nl-Lock 'offline' ('mất kết nối từ ' + $script:nlLastOk.ToString('HH:mm:ss')) 'Hãy báo giáo viên để được mở khóa.'
+            return
+        }
+        # 4) đang chạy hạn chế: nối mạng khác hoặc mở ứng dụng ngoài danh sách thì khóa lại
+        if ($script:nlState -eq 'exempt' -and ($now - $script:nlLastLink).TotalSeconds -ge 5) {
+            $script:nlLastLink = $now
+            if ($now -ge $script:nlExemptEnd) { Nl-Lock 'offline' 'hết thời hạn ngoại tuyến' 'Hết thời gian cho phép dùng ngoại tuyến.'; return }
+            $other = @(Get-NlNets | Where-Object { $_.type -ne 'Ethernet' -and $_.gw })
+            if ($other.Count -gt 0 -or $script:nlFailEth -ge 2 -and @(Get-NlNets | Where-Object { $_.gw }).Count -gt 0) {
+                $d = if ($other.Count -gt 0) { 'mạng ' + $other[0].type + ' (' + $other[0].name + ')' } else { 'có mạng nhưng không tới được máy giáo viên' }
+                Nl-Lock 'other_net' $d 'Phát hiện kết nối mạng khác. Hãy báo giáo viên.'; return
+            }
+            try {
+                $h = [KV.Fg]::GetForegroundWindow(); $procId = 0
+                [void][KV.Fg]::GetWindowThreadProcessId($h, [ref]$procId)
+                if ($procId -ne 0 -and $procId -ne $PID) {
+                    $pn = (Get-Process -Id $procId -ErrorAction Stop).ProcessName.ToLower()
+                    if ($nlSys -notcontains $pn -and $script:nl.apps -notcontains $pn) { $script:nlBadApp++ } else { $script:nlBadApp = 0 }
+                    if ($script:nlBadApp -ge 2) { $script:nlBadApp = 0; Nl-Lock 'bad_app' $pn 'Đã mở ứng dụng không được phép khi ngoại tuyến.'; return }
+                }
+            } catch { }
+        }
+    }
+
     # ---------- đọc hộp thư đến mỗi 1,5 giây ----------
     function Read-Inbox {
         foreach ($f in (Get-ChildItem -LiteralPath $Inbox -Filter '*.json' -ErrorAction SilentlyContinue | Sort-Object Name)) {
@@ -881,6 +1056,7 @@ try {
                         }
                     }
                     'clear'    { Close-Block }
+                    'netlock'  { [System.IO.File]::WriteAllText($NlFile, ($msg | ConvertTo-Json -Compress), $utf8); Load-NlCfg }
                     'wallpaper' { if ($msg.restore -eq $true) { Restore-Wallpaper } else { Show-Wallpaper $msg } }
                     'timer'    { if ($msg.cancel -eq $true) { Stop-Timer } else { Start-Timer ([int]$msg.secs) ([string]$msg.label) } }
                     'reactclear' { Set-React '' }
@@ -913,6 +1089,7 @@ try {
             }
             Read-Inbox
             try { Report-Activity } catch { }
+            try { Nl-Tick } catch { Log ('netlock: ' + $_.Exception.Message) }
             if ($script:liveUntil -gt $now -and ($now - $script:lastThumb).TotalSeconds -ge $script:liveSec) { $script:lastThumb = $now; try { Send-Thumb } catch { Log ('thumb: ' + $_.Exception.Message) } }
             elseif ($script:liveUntil -ne [DateTime]::MinValue -and $script:liveUntil -le $now) { $script:liveUntil = [DateTime]::MinValue; Update-Pill }
             foreach ($f in $script:blockForms) { try { $f.TopMost = $true; $f.Activate() } catch {} }

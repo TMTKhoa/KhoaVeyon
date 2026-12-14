@@ -85,6 +85,7 @@ function viewInteract() {
       </div></section>
     ${viewEngage()}
     ${viewFun()}
+    ${viewNetlock()}
     ${viewClassroom()}
     ${viewGuides()}
     ${viewPhone()}

@@ -10,7 +10,7 @@ Chương trình chạy trên **máy giáo viên (máy chủ Veyon)**, giao diệ
 
 > Chương trình không thay thế Veyon. Nó dùng Veyon để ra lệnh, và dùng file `KhoaVeyonServices.bat` đã cài trên các máy học sinh.
 
-**Phiên bản hiện tại: 6.2.0** (xem [kv/paths.py](kv/paths.py), biến `VERSION`, là nguồn số bản chính thức)
+**Phiên bản hiện tại: 6.3.0** (xem [kv/paths.py](kv/paths.py), biến `VERSION`, là nguồn số bản chính thức)
 
 ## Thiết lập ban đầu (tự động)
 
@@ -640,3 +640,9 @@ Tối ưu nhỏ, không đổi hành vi: bảng Trạng thái máy dò cổng Ve
 
 ## 6.2.0
 - **Gọn trang Tương tác:** mỗi khối là một mục bấm để mở/đóng (nhớ trạng thái; mặc định mở Giơ tay, Nhắn tin, Bốc thăm), mô tả dài chuyển thành dấu “?” (rê chuột để đọc), hai công tắc giơ tay / thanh hỗ trợ nằm cùng một hàng.
+
+## 6.3.0
+- **🔌 Khóa khi mất mạng (trang Tương tác):** máy học sinh kiểm tra kết nối tới máy giáo viên mỗi 60 giây (lệch ngẫu nhiên giữa các máy); mất mạng quá thời hạn (mặc định 2 phút, ví dụ rút dây mạng) thì hiện màn hình khóa có ô mật khẩu giáo viên. Mật khẩu mặc định `0000`, hiển thị rõ và đổi được; máy chỉ lưu muối + băm SHA-256. Sai 5 lần thì khóa nhập 5 phút.
+- **Chế độ ngoại tuyến hạn chế:** nhập đúng mật khẩu thì dùng tiếp, nhưng chỉ chạy ứng dụng trong danh sách (mặc định Word, Excel, PowerPoint, Notepad, Calculator, Paint); nối sang mạng khác (Wi-Fi...) hoặc mở ứng dụng ngoài danh sách thì khóa lại. Mạng trở lại thì tự về bình thường. Chỉ khóa sau khi máy đã kết nối được ít nhất một lần kể từ lúc mở máy.
+- **Ghi lý do:** nhật ký bên giáo viên (data/netlock-log.jsonl, hiện ở trang Tương tác); màn hình học sinh chỉ nêu lý do chung. Sự kiện lúc mất mạng được xếp hàng và gửi bù khi có mạng.
+- Một công tắc chung để bật/tắt cho cả lớp. Chưa kiểm chứng trên máy học sinh thật; khóa này là khóa mềm (có thể tắt bằng Task Manager), nên dùng kèm “Khóa toàn bộ”.

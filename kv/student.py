@@ -100,6 +100,10 @@ def handle_events(ip, d):
             except (TypeError, ValueError):
                 pass
             continue
+        if t == 'netlock':
+            from .netlock import record_event
+            record_event(host, name, cls, no, ev)
+            continue
         if t == 'react':
             from .fun import react_put
             react_put(host, str(ev.get('v') or ''))
