@@ -1331,6 +1331,31 @@ function CurrentStudent {
 $kvStudent = CurrentStudent
 $kvRunAs   = $env:USERNAME   # the account this PowerShell process itself is running as
 
+# Trinh duyet bi dong cuong buc (khoa ung dung, chan web, giao vien dong may...) se hien khung "Khoi phuc trang?" lan mo sau:
+# danh dau lai lan thoat truoc la binh thuong trong moi ho so Chrome/Edge/Brave cua cac tai khoan tren may (toi da 1 lan moi 8 giay)
+$script:kvBxAt = [DateTime]::MinValue
+function Fix-BrowserExit {
+    if (([DateTime]::Now - $script:kvBxAt).TotalSeconds -lt 8) { return }
+    $script:kvBxAt = [DateTime]::Now
+    try {
+        $subs = @('Google\Chrome\User Data', 'Microsoft\Edge\User Data', 'BraveSoftware\Brave-Browser\User Data')
+        foreach ($u in @(Get-ChildItem 'C:\Users' -Directory -ErrorAction SilentlyContinue)) {
+            foreach ($sb in $subs) {
+                $root = Join-Path $u.FullName ('AppData\Local\' + $sb)
+                if (-not (Test-Path -LiteralPath $root)) { continue }
+                foreach ($f in @(Get-ChildItem -LiteralPath $root -Directory -ErrorAction SilentlyContinue)) {
+                    $pf = Join-Path $f.FullName 'Preferences'
+                    if (-not (Test-Path -LiteralPath $pf)) { continue }
+                    try {
+                        $t = [IO.File]::ReadAllText($pf)
+                        $n = $t -replace '"exit_type"\s*:\s*"Crashed"', '"exit_type":"Normal"' -replace '"exited_cleanly"\s*:\s*false', '"exited_cleanly":true'
+                        if ($n -ne $t) { [IO.File]::WriteAllText($pf, $n, (New-Object System.Text.UTF8Encoding($false))) }
+                    } catch {}
+                }
+            }
+        }
+    } catch {}
+}
 function Log($m) {
     try {
         Add-Content -Path $log -Value ("{0}  PC={1}  Student={2}  RunAs={3}  [{4}]  {5}" -f `
@@ -1665,6 +1690,7 @@ function Page-Start {
     [IO.File]::WriteAllText($pageBackup, ($rec | ConvertTo-Json -Depth 5))
     # Close Chromium browsers so the next launch reads the new policy
     Get-Process -Name chrome, msedge, brave, browser, chromium -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+    Fix-BrowserExit
     Log ("WEBONLY ON: {0} allowed domain(s) + their subdomains in browser policy: {1}" -f $allow.Count, ($allow -join ', '))
 }
 function Page-Stop {
@@ -1697,6 +1723,7 @@ function Page-Stop {
 # Trinh duyet doc chinh sach luc khoi dong va giu trang loi da tai: dong chung lai de mo mang la vao duoc ngay, khong phai tu tat/mo lai
 function Restart-Browsers {
     Get-Process -Name chrome, msedge, brave, browser, chromium -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+    Fix-BrowserExit
 }
 # Mo mang hoan toan: go ca luat tuong lua lan chinh sach trinh duyet (bat ke truoc do dung che do nao), xoa bo nho DNS
 function Net-Open([switch]$Force) {
@@ -1719,6 +1746,7 @@ switch ($mode) {
             $n = $p.ProcessName.ToLower()
             if ($protect -contains $n) { continue }
             Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
+            if ($n -match '^(chrome|msedge|brave|browser|opera|vivaldi)$') { Fix-BrowserExit }
             $closed += $n
         }
         Log ("Closed {0} app(s): {1}" -f $closed.Count, ($closed -join ', '))
@@ -1844,6 +1872,7 @@ switch ($mode) {
                 if ($kept) { continue }
             }
             Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
+            if ($n -match '^(chrome|msedge|brave|browser|opera|vivaldi)$') { Fix-BrowserExit }
             Log "Closed: $n"
         }
         Log ("Kept names: {0}; kept paths: {1}" -f ($keepNames -join ', '), ($keepPaths -join ', '))
@@ -2659,7 +2688,7 @@ Clear-Pol
                     $n = $p.ProcessName.ToLower()
                     $hit = ($bn -contains $n)
                     if (-not $hit -and $n -eq 'browser') { try { if ($p.Path -like '*CocCoc*') { $hit = $true } } catch {} }
-                    if ($hit) { Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue; $closedBrowsers++ }
+                    if ($hit) { Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue; $closedBrowsers++; Fix-BrowserExit }
                 }
             }
 
