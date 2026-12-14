@@ -10,7 +10,7 @@ Chương trình chạy trên **máy giáo viên (máy chủ Veyon)**, giao diệ
 
 > Chương trình không thay thế Veyon. Nó dùng Veyon để ra lệnh, và dùng file `KhoaVeyonServices.bat` đã cài trên các máy học sinh.
 
-**Phiên bản hiện tại: 6.11.1** (xem [kv/paths.py](kv/paths.py), biến `VERSION`, là nguồn số bản chính thức)
+**Phiên bản hiện tại: 6.11.2** (xem [kv/paths.py](kv/paths.py), biến `VERSION`, là nguồn số bản chính thức)
 
 ## Thiết lập ban đầu (tự động)
 
@@ -691,3 +691,6 @@ Tối ưu nhỏ, không đổi hành vi: bảng Trạng thái máy dò cổng Ve
 
 ## 6.11.1
 - Khóa Desktop: icon hệ thống không có trong thiết kế (Control Panel, This PC...) bị đẩy ra ngoài màn hình nếu vẫn còn hiện, vì không xóa được.
+
+## 6.11.2
+- Cửa sổ app mở bằng hồ sơ Edge/Chrome riêng (không hiện khung "Khôi phục trang" khi mở lại sau khi đóng app).

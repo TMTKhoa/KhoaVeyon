@@ -71,7 +71,10 @@ def open_ui(url):
     exe = browser_exe() if os.name == 'nt' else ''
     if exe:
         try:
-            subprocess.Popen([exe, '--app=' + url, '--window-size=1360,900'])
+            # hồ sơ trình duyệt riêng cho app: đóng app không còn hiện khung "Khôi phục trang" của Edge/Chrome
+            prof = os.path.join(os.environ.get('LOCALAPPDATA') or os.path.expanduser('~'), 'KhoaVeyon', 'browser')
+            subprocess.Popen([exe, '--app=' + url, '--window-size=1360,900', '--user-data-dir=' + prof, '--no-first-run',
+                              '--no-default-browser-check', '--disable-session-crash-bubble', '--hide-crash-restore-bubble'])
             return
         except Exception:  # noqa
             pass
