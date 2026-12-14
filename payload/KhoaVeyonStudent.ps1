@@ -794,6 +794,34 @@ public static void Run() {
             Log ('ui reset: da dat lai chuot, co chu, bo loc mau, kinh lup' + $(if ($msg.dpi -eq $true) { ', ti le man hinh 100% (co hieu luc sau khi dang xuat)' } else { '' }))
         } catch { Log ('ui reset: ' + $_.Exception.Message) }
     }
+    # Cho phan mem (vi du UniKey) chay khong hoi UAC: dat lop tuong thich RUNASINVOKER cho tung nguoi dung (HKCU, khong can quyen quan tri). on=false thi go lai.
+    $UacFile = Join-Path $WallDir 'uacfix.json'
+    function Set-UacFix($msg) {
+        $lk = 'HKCU:\Software\Microsoft\Windows NT\CurrentVersion\AppCompatFlags\Layers'
+        $mine = @()
+        try { if (Test-Path -LiteralPath $UacFile) { $mine = @((Get-Content -LiteralPath $UacFile -Raw -Encoding UTF8 | ConvertFrom-Json).paths) } } catch { }
+        if ($msg.on -eq $false) {
+            foreach ($p in $mine) { try { Remove-ItemProperty -Path $lk -Name ([string]$p) -ErrorAction SilentlyContinue } catch { } }
+            Remove-Item -LiteralPath $UacFile -Force -ErrorAction SilentlyContinue
+            Log ('uac fix: da go ' + $mine.Count + ' muc')
+            return
+        }
+        $names = @(@($msg.names) | ForEach-Object { [string]$_ } | Where-Object { $_ -match '^[A-Za-z0-9._ -]{1,60}\.exe$' })
+        if ($names.Count -eq 0) { Log 'uac fix: khong co ten .exe hop le'; return }
+        $roots = @($env:ProgramFiles, ${env:ProgramFiles(x86)}, $env:ProgramData, (Join-Path $env:USERPROFILE 'Desktop'), (Join-Path $env:USERPROFILE 'Downloads'), (Join-Path $env:USERPROFILE 'Documents'), (Join-Path $env:PUBLIC 'Desktop'), 'C:\cmd', 'C:\') | Where-Object { $_ -and (Test-Path -LiteralPath $_) }
+        $found = New-Object System.Collections.Generic.List[string]
+        foreach ($r in $roots) {
+            $depth = if ($r -eq 'C:\') { 2 } else { 3 }
+            foreach ($n in $names) {
+                try { foreach ($f in @(Get-ChildItem -LiteralPath $r -Filter $n -Recurse -Depth $depth -File -ErrorAction SilentlyContinue)) { if (-not $found.Contains($f.FullName)) { $found.Add($f.FullName) } } } catch { }
+            }
+        }
+        if (-not (Test-Path $lk)) { New-Item -Path $lk -Force | Out-Null }
+        foreach ($p in $found) { Set-ItemProperty -Path $lk -Name $p -Value '~ RUNASINVOKER' -Type String }
+        $all = @($mine) + @($found) | Select-Object -Unique
+        [System.IO.File]::WriteAllText($UacFile, (@{ paths = @($all) } | ConvertTo-Json -Compress), $utf8)
+        Log ('uac fix: tim thay ' + $found.Count + ' tep (' + ($names -join ', ') + ')')
+    }
     function Restore-Wallpaper {
         Remove-Item -LiteralPath $WallLast -Force -ErrorAction SilentlyContinue
         Set-WallLock $false
@@ -1124,6 +1152,7 @@ public static void Run() {
                     }
                     'clear'    { Close-Block }
                     'netlock'  { [System.IO.File]::WriteAllText($NlFile, ($msg | ConvertTo-Json -Compress), $utf8); Load-NlCfg }
+                    'uacfix'   { Set-UacFix $msg }
                     'uireset'  { Reset-UiSettings $msg }
                     'wallpaper' { if ($msg.restore -eq $true) { Restore-Wallpaper } else { Show-Wallpaper $msg } }
                     'timer'    { if ($msg.cancel -eq $true) { Stop-Timer } else { Start-Timer ([int]$msg.secs) ([string]$msg.label) } }

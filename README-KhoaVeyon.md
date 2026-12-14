@@ -10,7 +10,7 @@ Chương trình chạy trên **máy giáo viên (máy chủ Veyon)**, giao diệ
 
 > Chương trình không thay thế Veyon. Nó dùng Veyon để ra lệnh, và dùng file `KhoaVeyonServices.bat` đã cài trên các máy học sinh.
 
-**Phiên bản hiện tại: 6.7.0** (xem [kv/paths.py](kv/paths.py), biến `VERSION`, là nguồn số bản chính thức)
+**Phiên bản hiện tại: 6.8.0** (xem [kv/paths.py](kv/paths.py), biến `VERSION`, là nguồn số bản chính thức)
 
 ## Thiết lập ban đầu (tự động)
 
@@ -673,3 +673,6 @@ Tối ưu nhỏ, không đổi hành vi: bảng Trạng thái máy dò cổng Ve
 ## 6.7.0
 - **Nút “Đặt lại chuột, cỡ chữ, màn hình” trên trang Desktop học sinh:** gửi lệnh `uireset` cho các máy đang chọn; trợ lý học sinh đặt lại tốc độ chuột, nút chuột, nhấp đôi, vệt con trỏ, cỡ con trỏ, cỡ chữ, bộ lọc màu, kính lúp, tương phản cao về mặc định (ghi `ui reset` trong `student.log`). Tùy chọn “tỉ lệ màn hình về 100%” có hiệu lực sau khi học sinh đăng xuất.
 - **Không còn chặn mục “New” của menu chuột phải** (chặn kiểu này ảnh hưởng cả Explorer). Desktop học sinh vốn đã bị cấm tạo file, nên “New” trên Desktop không tạo được gì.
+
+## 6.8.0
+- **Nút “Bỏ hỏi UAC cho UniKey” trên trang Desktop học sinh:** không cần tự viết lệnh rồi phân phối. Trợ lý học sinh tìm tệp `.exe` đã nhập (mặc định `UniKeyNT.exe`, `UniKey.exe`) trong Program Files, ProgramData, Desktop, Downloads, Documents, `C:\cmd` và gốc ổ C (sâu tối đa 2 đến 3 cấp), rồi đặt lớp tương thích `~ RUNASINVOKER` cho tài khoản học sinh (HKCU, không cần quyền quản trị). Có tùy chọn gỡ lại. Chỉ hợp với phần mềm không thật sự cần quyền quản trị; ghi kết quả trong `student.log` (dòng `uac fix`).

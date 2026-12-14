@@ -255,6 +255,19 @@ def api_ui_reset(b):
     return {'ok': True, 'count': len(hosts)}
 
 
+def api_uac_fix(b):
+    """Cho phần mềm (mặc định UniKey) chạy không hỏi UAC trên máy học sinh (on=False thì gỡ)."""
+    hosts = clean_hosts(b.get('hosts'))
+    if not hosts:
+        raise ApiError('Chưa có máy nào')
+    names = [n.strip() for n in re.split(r'[,;\n]+', str(b.get('names') or 'UniKeyNT.exe,UniKey.exe')) if n.strip()]
+    names = [n for n in names if re.match(r'^[A-Za-z0-9._ -]{1,60}\.exe$', n)][:10]
+    if not names:
+        raise ApiError('Tên phần mềm phải là tên tệp .exe, ví dụ UniKeyNT.exe')
+    start_job(send_message, hosts, {'type': 'uacfix', 'on': b.get('on') is not False, 'names': names})
+    return {'ok': True, 'count': len(hosts), 'names': names}
+
+
 def api_wall_restore(b):
     hosts = clean_hosts(b.get('hosts'))
     if not hosts:
