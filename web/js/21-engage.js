@@ -7,33 +7,12 @@ async function loadWall() { try { Object.assign(S.wall, await api('/api/wall', u
 
 function viewEngage() {
   if (!S.wall.loaded) { loadWall().then(() => { if (S.page === 'interact') render(); }); }
-  const w = S.wspec, names = Object.keys(S.wall.presets || {});
   return `<section class="card"><h3>🎲 Bốc thăm gọi tên</h3>
       <p class="sub">Chọn ngẫu nhiên một em đang có mặt trong sơ đồ chỗ ngồi của lớp (bỏ qua em vắng và máy tắt); tên em hiện lên máy của em đó. Mỗi vòng không gọi trùng cho đến khi hết lớp.</p>
       <div class="row"><button class="btn primary" data-ev="draw">🎲 Bốc thăm</button></div></section>
-    <section class="card"><h3>🖼 Hình nền máy học sinh</h3>
-      <p class="sub">Vẽ hình nền có tiêu đề, số máy và tên em đang ngồi, gửi tới các máy đang chọn (không chọn = tất cả). Nếu Desktop đang khóa (trang <a href="#" data-page="desk">Desktop học sinh</a>), hình này được ưu tiên trong lúc dùng và máy tự về hình nền thiết kế khi bạn bấm “Trả hình nền cũ”. Có thể gắn mẫu vào từng chế độ ở trang Tự động để đầu tiết tự đổi, hết tiết tự trả lại hình nền cũ của em.</p>
-      <div class="row" style="flex-wrap:wrap;align-items:flex-start">
-        <div style="flex:1;min-width:260px"><canvas id="wallPrev" class="wallprev" width="640" height="360"></canvas></div>
-        <div style="flex:1;min-width:260px;display:grid;gap:8px">
-          <label class="muted">Mẫu đã lưu <select id="wPreset" class="xsel"><option value="">(chọn để nạp)</option>${names.map(n => `<option>${esc(n)}</option>`).join('')}</select></label>
-          <label class="muted">Lấy tên theo sơ đồ lớp <select id="wCls" class="xsel"><option value="">(lớp đang có tiết)</option>${((S.school || {}).classes || []).map(c => `<option ${c === S.wcls ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></label>
-          <input type="text" id="wTitle" placeholder="Tiêu đề, ví dụ: Tin học 10" value="${esc(w.title)}" maxlength="60">
-          <input type="text" id="wSub" placeholder="Dòng phụ (để trống = Lớp ...)" value="${esc(w.sub)}" maxlength="80">
-          <div class="row">Màu <input type="color" id="wC1" value="${esc(w.c1)}"> → <input type="color" id="wC2" value="${esc(w.c2)}">
-            <button class="btn sm ghost" data-ev="wallpic">Chọn ảnh nền...</button>${w.bg ? '<button class="btn sm ghost" data-ev="wallnopic">Bỏ ảnh</button>' : ''}</div>
-          <label class="muted">Làm tối ảnh <input type="range" id="wDim" min="0" max="80" value="${w.dim}"></label>
-          <label class="switch"><input type="checkbox" id="wSeat" ${w.seat ? 'checked' : ''}><span class="tr"></span><span>In số máy và tên em ngồi</span></label>
-          <label class="switch"><input type="checkbox" id="wFollow" ${S.wfollow ? 'checked' : ''}><span class="tr"></span><span>Tự đổi theo tiết: sang lớp khác thì đổi tên lớp và tên em, hết tiết thì trả hình nền cũ</span></label>
-          <div class="muted" style="font-size:12.5px">Trong tiêu đề / dòng phụ có thể gõ <code>{lop}</code> (lớp đang có tiết), <code>{ten}</code> (tên em), <code>{may}</code> (số máy). Để trống dòng phụ = “Lớp ...” tự đổi theo tiết.</div>
-          <label class="switch"><input type="checkbox" id="wLock" ${w.lock ? 'checked' : ''}><span class="tr"></span><span>Khóa, không cho em đổi hình nền</span></label>
-        </div></div>
-      <div class="row" style="flex-wrap:wrap;margin-top:8px">
-        <button class="btn primary" data-ev="wallapply">🖼 Đổi hình nền</button>
-        <button class="btn" data-ev="wallrestore">↩ Trả hình nền cũ</button>
-        <button class="btn ghost" data-ev="wallsave">💾 Lưu thành mẫu</button>
-        ${names.length ? '<button class="btn ghost" data-ev="walldel">🗑 Xóa mẫu đang chọn</button>' : ''}
-      </div></section>`;
+    <section class="card"><h3>🖼 Hình nền và Desktop học sinh</h3>
+      <p class="sub">Hình nền, icon, mẫu đã lưu và khóa đổi hình nền nay nằm chung một trang.</p>
+      <div class="row"><button class="btn primary" data-page="desk">Mở trang Desktop học sinh</button></div></section>`
 }
 
 const wImgCache = {};
@@ -175,12 +154,13 @@ document.addEventListener('change', async e => {
   }
   if (t.id === 'wPreset' && t.value) {
     const p = S.wall.presets[t.value]; if (!p) return;
-    Object.assign(S.wspec, p); S.wbgData = '';
-    if (p.bg) api('/api/wall_img?id=' + p.bg).then(r => { S.wbgData = r.data; wallDraw(); }).catch(() => {});
+    Object.assign(S.wspec, p); delete S.wspec.items; S.wbgData = ''; S.deskBg = '';
+    if (S.desk) { S.desk.wall = p.bg || ''; if (Array.isArray(p.items)) { S.desk.items = JSON.parse(JSON.stringify(p.items)); S.desk.sel = null; } S.desk.dirty = true; }
+    if (p.bg) api('/api/wall_img?id=' + p.bg).then(r => { S.wbgData = r.data; S.deskBg = r.data; render(); }).catch(() => {});
     render();
-  } else if (t.id === 'wCls') { S.wcls = t.value; } else if (['wTitle', 'wSub', 'wC1', 'wC2', 'wDim', 'wSeat', 'wLock'].includes(t.id)) { wallRead(); wallDraw(); }
+  } else if (t.id === 'wCls') { S.wcls = t.value; } else if (['wTitle', 'wSub', 'wC1', 'wC2', 'wDim', 'wSeat', 'wLock'].includes(t.id)) { wallRead(); wallDraw(); if (typeof deskOverlayPaint === 'function') deskOverlayPaint(); }
 });
-document.addEventListener('input', e => { if (['wTitle', 'wSub', 'wC1', 'wC2', 'wDim'].includes(e.target.id)) { wallRead(); wallDraw(); } });
+document.addEventListener('input', e => { if (['wTitle', 'wSub', 'wC1', 'wC2', 'wDim'].includes(e.target.id)) { wallRead(); wallDraw(); if (typeof deskOverlayPaint === 'function') deskOverlayPaint(); } });
 
 
 /* ---------- Giao diện màn hình khóa ---------- */

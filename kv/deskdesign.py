@@ -131,11 +131,14 @@ def push_design(hosts, d=None):
     pool_run(one, hosts, 'Gửi thiết kế Desktop')
 
 
-def job_desk_apply(hosts, lock):
+def job_desk_apply(hosts, lock, spec=None, cls=''):
     from .jobs import job_action
     push_design(hosts)
     if lock:
         job_action('desklock-start', hosts)
+    if spec:   # hình nền có tiêu đề và tên em ngồi: gửi SAU khi Desktop đã dựng xong để không bị đè
+        from .engage import job_wall_apply
+        job_wall_apply(hosts, spec, cls)
 
 
 def api_desk_apply(b):
@@ -145,7 +148,12 @@ def api_desk_apply(b):
         raise ApiError('Chưa có máy nào')
     with DESK_LOCK:
         d = desk_load()
-    if not d['items'] and not d['wall']:
+    if not d['items'] and not d['wall'] and not b.get('spec'):
         raise ApiError('Chưa có icon hay hình nền nào trong thiết kế')
-    start_job(job_desk_apply, hosts, b.get('lock', True) is not False)
+    spec = None
+    if isinstance(b.get('spec'), dict):
+        from .engage import clean_wall
+        spec = clean_wall(b['spec'])
+    from .school import _cls_norm
+    start_job(job_desk_apply, hosts, b.get('lock', True) is not False, spec, _cls_norm(b.get('cls')))
     return {'ok': True, 'count': len(hosts)}

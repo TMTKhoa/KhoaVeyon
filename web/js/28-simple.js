@@ -142,6 +142,23 @@ async function loadDesk() {
   d.sel = null; d.dirty = false; S.desk = d; S.deskBg = '';
   if (d.wall) { try { S.deskBg = (await api('/api/wall_img?id=' + d.wall, undefined, {quiet: true})).data; } catch (e) { /* bỏ qua */ } }
   if (!S.lists.allow) { try { await loadList('allow'); } catch (e) { /* bỏ qua */ } }
+  if (!S.wall.loaded) await loadWall();
+  S.wspec.bg = d.wall || ''; S.wbgData = S.deskBg;   // một ảnh nền dùng chung cho thiết kế và hình nền có tên em
+}
+
+function deskScrStyle() {
+  const w = S.wspec;
+  return S.deskBg ? `background-image:url('${S.deskBg}')` : `background:linear-gradient(135deg,${w.c1},${w.c2})`;
+}
+function deskOverlayHtml() {
+  const w = S.wspec;
+  return `<div class="dk-ov" style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;padding-top:6%;color:#fff;pointer-events:none;text-shadow:0 1px 4px rgba(0,0,0,.6);${S.deskBg ? `background:rgba(0,0,0,${w.dim / 100})` : ''}">
+    <b style="font-size:clamp(14px,2.4vw,26px)">${esc(w.title)}</b><span style="font-size:clamp(10px,1.4vw,15px)">${esc(w.sub || 'Lớp 10A1')}</span>
+    ${w.seat ? '<span style="position:absolute;right:3%;bottom:14%;background:rgba(0,0,0,.55);padding:4px 10px;border-radius:6px;font-size:12px;text-align:center">Nguyễn Văn A<br>Máy số 12</span>' : ''}</div>`;
+}
+function deskOverlayPaint() {
+  const sc = $('.deskscr'); if (!sc) return;
+  sc.style.cssText = deskScrStyle(); const o = sc.querySelector('.dk-ov'); if (o) o.outerHTML = deskOverlayHtml();
 }
 
 function deskFreeCell() {
@@ -182,26 +199,41 @@ function viewDesk() {
   const allowRows = ((S.lists.allow && S.lists.allow.rows) || []).map(r => String(r.a || '').trim()).filter(Boolean);
   const siteBtns = allowRows.slice(0, 40).map(d => `<button class="chip" data-dkx="addsite" data-d="${esc(d)}">+ ${esc(d)}</button>`).join('');
   const appBtns = DESK_APPS.map((a, i) => `<button class="chip" data-dkx="addapp" data-i="${i}">+ ${a[2]} ${esc(a[0])}</button>`).join('');
-  const bg = S.deskBg ? `background-image:url('${S.deskBg}')` : '';
+  const bg = deskScrStyle(), w = S.wspec, names = Object.keys(S.wall.presets || {});
   return `<div class="stack deskpage">
     <div class="note">Đây là <b>màn hình Desktop giả lập</b> của học sinh. Kéo icon đến vị trí muốn, bấm <b>Gửi xuống máy học sinh</b>. Khi khóa Desktop, <b>chỉ đúng các icon bạn đặt ở đây</b> hiện trên máy học sinh (icon khác, kể cả This PC / Thùng rác, bị ẩn hoặc dọn đi). Học sinh <b>không thêm, xóa, đổi tên, kéo đổi chỗ icon</b> và <b>không đổi được hình nền</b> (chuột phải Desktop bị tắt, “Set as desktop background” bị chặn; nếu có cách lách thì bị đặt lại trong vài giây). Mở khóa Desktop là mọi thứ trở lại bình thường.</div>
     <div class="deskgrid">
       <section class="card">
         <h3>Màn hình học sinh <span class="badge">${D.items.length} icon</span>${D.dirty ? '<span class="badge warn">chưa lưu</span>' : ''}</h3>
-        <div class="deskscr" style="${bg}"><div class="dk-grid" id="dkGrid" style="--dkc:${D.cols};--dkr:${D.rows}">${D.items.map(i => deskIconHtml(i, i.id === D.sel)).join('')}</div>
+        <div class="deskscr" style="${bg}">${deskOverlayHtml()}<div class="dk-grid" id="dkGrid" style="--dkc:${D.cols};--dkr:${D.rows}">${D.items.map(i => deskIconHtml(i, i.id === D.sel)).join('')}</div>
           <div class="dk-task"><span class="dk-start">⊞</span><span class="dk-search">Tìm kiếm</span><span class="sp"></span><span>🔊 📶 12:00</span></div></div>
         <div class="row" style="margin-top:14px">
           <button class="btn" data-dkx="save">💾 Lưu thiết kế</button>
           <button class="btn primary" data-dkx="apply">📤 Gửi xuống máy học sinh và khóa Desktop</button>
           <button class="btn ghost" data-dkx="send">Chỉ gửi, chưa khóa</button>
           <button class="btn ghost" data-dkx="unlock">🔓 Mở khóa Desktop</button>
+          <button class="btn ghost" data-dkx="restore">↩ Trả hình nền cũ</button>
         </div>
       </section>
       <div class="stack">
         <section class="card"><h3>Icon đang chọn</h3><div id="dkSide">${deskSideHtml()}</div></section>
+        <section class="card"><h3>Mẫu đã lưu <span class="badge">hình nền + icon</span></h3>
+          <div class="row" style="flex-wrap:wrap"><select id="wPreset" class="xsel"><option value="">(chọn để nạp)</option>${names.map(n => `<option>${esc(n)}</option>`).join('')}</select>
+            <button class="btn sm ghost" data-dkx="psave">💾 Lưu thành mẫu</button>
+            ${names.length ? '<button class="btn sm ghost" data-dkx="prename">✏️ Đổi tên</button><button class="btn sm ghost" data-dkx="pdel">🗑 Xóa</button>' : ''}</div>
+          <p class="hint" style="margin:8px 0 0">Mẫu lưu cả hình nền lẫn bố cục icon. Gắn mẫu vào từng chế độ ở trang Tự động để đầu tiết tự đổi hình nền.</p></section>
         <section class="card"><h3>Hình nền</h3>
-          <div class="row"><button class="btn sm" data-dkx="wall">🖼 Chọn ảnh nền...</button>${D.wall ? '<button class="btn sm ghost" data-dkx="nowall">Bỏ ảnh nền</button>' : '<span class="muted">Chưa chọn: giữ hình nền hiện tại của máy học sinh (vẫn không cho học sinh đổi)</span>'}</div>
-          <p class="hint" style="margin:10px 0 0">Muốn hình nền có <b>tiêu đề lớp, số máy và tên em ngồi</b>? Dùng <a href="#" data-page="interact">Hình nền máy học sinh ở trang Tương tác</a>: hình đó được ưu tiên trong lúc đang dùng, bấm “Trả hình nền cũ” thì máy tự quay về hình nền thiết kế ở đây. Hai nơi không còn đè lên nhau.</p></section>
+          <div style="display:grid;gap:8px">
+          <input type="text" id="wTitle" placeholder="Tiêu đề, ví dụ: Tin học 10" value="${esc(w.title)}" maxlength="60">
+          <input type="text" id="wSub" placeholder="Dòng phụ (để trống = Lớp ...)" value="${esc(w.sub)}" maxlength="80">
+          <div class="row">Màu <input type="color" id="wC1" value="${esc(w.c1)}"> → <input type="color" id="wC2" value="${esc(w.c2)}">
+            <button class="btn sm" data-dkx="wall">🖼 Chọn ảnh nền...</button>${D.wall ? '<button class="btn sm ghost" data-dkx="nowall">Bỏ ảnh</button>' : ''}</div>
+          <label class="muted">Làm tối ảnh <input type="range" id="wDim" min="0" max="80" value="${w.dim}"></label>
+          <label class="switch"><input type="checkbox" id="wSeat" ${w.seat ? 'checked' : ''}><span class="tr"></span><span>In số máy và tên em ngồi</span></label>
+          <label class="muted">Lấy tên theo sơ đồ lớp <select id="wCls" class="xsel"><option value="">(lớp đang có tiết)</option>${((S.school || {}).classes || []).map(c => c.name || c).map(c => `<option ${c === S.wcls ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></label>
+          <label class="switch"><input type="checkbox" id="wFollow" ${S.wfollow ? 'checked' : ''}><span class="tr"></span><span>Tự đổi theo tiết (sang lớp khác thì đổi tên lớp và tên em)</span></label>
+          <label class="switch"><input type="checkbox" id="wLock" ${w.lock ? 'checked' : ''}><span class="tr"></span><span>Không cho em đổi hình nền (kể cả “Set as desktop background”)</span></label>
+          <div class="muted" style="font-size:12.5px">Tiêu đề / dòng phụ có thể gõ <code>{lop}</code>, <code>{ten}</code>, <code>{may}</code>.</div></div></section>
         <section class="card"><h3>Thêm icon</h3>
           <label class="field">Ứng dụng</label><div class="chips">${appBtns}</div>
           <label class="field" style="margin-top:12px">Trang web trong danh sách được phép</label><div class="chips">${siteBtns || '<span class="muted">Danh sách trang được phép đang trống</span>'}</div>
@@ -219,7 +251,7 @@ function deskPaint() {
 
 function deskCurrent() { const D = S.desk; return D && D.items.find(x => x.id === D.sel); }
 
-function deskPayload() { const D = S.desk; return {wall: D.wall, items: D.items.map(i => ({id: i.id, name: i.name, kind: i.kind, target: i.target, args: i.args, emoji: i.emoji, col: i.col, row: i.row}))}; }
+function deskPayload() { const D = S.desk; return {wall: S.wspec.bg || '', items: D.items.map(i => ({id: i.id, name: i.name, kind: i.kind, target: i.target, args: i.args, emoji: i.emoji, col: i.col, row: i.row}))}; }
 
 async function deskSave() {
   const r = await api('/api/desk_save', {design: deskPayload()});
@@ -229,10 +261,15 @@ async function deskSave() {
   return r;
 }
 
+function D_syncWall() { if (S.desk) S.desk.wall = S.wspec.bg || ''; }
+
 async function deskPushNow(lock) {
   if (!S.hosts.length) { toast('Chưa có máy học sinh nào.', 'warn'); return; }
+  const spec = wallRead(); S.wfollow = !!($('#wFollow') || {}).checked;
+  D_syncWall();
   await deskSave();
-  await api('/api/desk_apply', {hosts: S.hosts, lock}); openLog();
+  await api('/api/desk_apply', {hosts: S.hosts, lock, spec, cls: ($('#wCls') || {}).value || ''}); openLog();
+  if (S.wfollow) await api('/api/wall_apply', {hosts: S.hosts, spec, follow: true, cls: ($('#wCls') || {}).value || ''});
   toast(lock ? 'Đang gửi thiết kế và khóa Desktop ' + S.hosts.length + ' máy' : 'Đang gửi thiết kế ' + S.hosts.length + ' máy', 'ok');
   render();
 }
@@ -269,8 +306,30 @@ document.addEventListener('click', async e => {
     } else if (v === 'del') { D.items = D.items.filter(i => i.id !== D.sel); D.sel = null; D.dirty = true; render(); }
     else if (v === 'wall') {
       const data = await pickImageDownscaled(); if (!data) return;
-      const r = await api('/api/wall_bg', {data: data.split(',')[1]}); D.wall = r.id; S.deskBg = data; D.dirty = true; render();
-    } else if (v === 'nowall') { D.wall = ''; S.deskBg = ''; D.dirty = true; render(); }
+      wallRead(); const r = await api('/api/wall_bg', {data: data.split(',')[1]}); D.wall = r.id; S.wspec.bg = r.id; S.deskBg = data; S.wbgData = data; D.dirty = true; render();
+    } else if (v === 'nowall') { wallRead(); D.wall = ''; S.wspec.bg = ''; S.deskBg = ''; S.wbgData = ''; D.dirty = true; render(); }
+    else if (v === 'restore') {
+      if (!S.hosts.length) { toast('Chưa có máy học sinh nào.', 'warn'); return; }
+      S.wfollow = false; await api('/api/wall_restore', {hosts: S.hosts}); openLog(); toast('Đang trả hình nền cũ', 'ok');
+    }
+    else if (v === 'psave') {
+      const spec = wallRead(); D_syncWall();
+      const name = await modal({title: 'Lưu mẫu (hình nền + icon)', ok: 'Lưu', html: '<input type="text" id="wName" style="width:100%" maxlength="40" placeholder="Tên mẫu, ví dụ: Giờ thực hành">', collect: r => r.querySelector('#wName').value.trim()});
+      if (!name) return;
+      if (S.wall.presets[name] && !await modal({title: 'Ghi đè mẫu “' + name + '”?', ok: 'Ghi đè', danger: true, html: 'Đã có mẫu tên này, mẫu cũ sẽ bị thay.'})) return;
+      Object.assign(S.wall, await api('/api/wall_preset_save', {name, spec, items: deskPayload().items})); render(); toast('Đã lưu mẫu', 'ok');
+    }
+    else if (v === 'prename') {
+      const n = ($('#wPreset') || {}).value; if (!n) { toast('Chọn mẫu ở ô “Mẫu đã lưu”', 'warn'); return; }
+      const nn = await modal({title: 'Đổi tên mẫu “' + n + '”', ok: 'Đổi', html: '<input type="text" id="wName" style="width:100%" maxlength="40" value="' + esc(n) + '">', collect: r => r.querySelector('#wName').value.trim()});
+      if (!nn || nn === n) return;
+      Object.assign(S.wall, await api('/api/wall_preset_rename', {name: n, new: nn})); render(); toast('Đã đổi tên', 'ok');
+    }
+    else if (v === 'pdel') {
+      const n = ($('#wPreset') || {}).value; if (!n) { toast('Chọn mẫu cần xóa ở ô “Mẫu đã lưu”', 'warn'); return; }
+      if (!await modal({title: 'Xóa mẫu “' + n + '”?', ok: 'Xóa', danger: true, html: 'Chế độ tự động đang dùng mẫu này sẽ không đổi hình nền nữa.'})) return;
+      Object.assign(S.wall, await api('/api/wall_preset_delete', {name: n})); render();
+    }
     else if (v === 'save') { await deskSave(); toast('Đã lưu thiết kế Desktop', 'ok'); render(); }
     else if (v === 'apply') await deskPushNow(true);
     else if (v === 'send') await deskPushNow(false);

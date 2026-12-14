@@ -129,8 +129,36 @@ def api_wall_preset_save(b):
     name = re.sub(r'\s+', ' ', str(b.get('name') or '')).strip()[:40]
     if not name:
         raise ApiError('Hãy đặt tên cho mẫu hình nền')
+    preset = clean_wall(b.get('spec'))
+    if isinstance(b.get('items'), list):   # mẫu gộp: kèm bố cục icon Desktop (mẫu cũ không có 'items' vẫn dùng được)
+        from .deskdesign import clean_design
+        preset['items'] = clean_design({'items': b['items']})['items']
     with SCHOOL_LOCK:
-        SCHOOL.setdefault('wall_presets', {})[name] = clean_wall(b.get('spec'))
+        SCHOOL.setdefault('wall_presets', {})[name] = preset
+    school_save()
+    return api_wall()
+
+
+def api_wall_preset_rename(b):
+    old = str(b.get('name') or '')
+    new = re.sub(r'\s+', ' ', str(b.get('new') or '')).strip()[:40]
+    if not new:
+        raise ApiError('Hãy nhập tên mới')
+    with SCHOOL_LOCK:
+        pres = SCHOOL.setdefault('wall_presets', {})
+        if old not in pres:
+            raise ApiError('Mẫu không tồn tại')
+        if new != old and new in pres:
+            raise ApiError('Đã có mẫu tên “%s”' % new)
+        pres[new] = pres.pop(old)
+        for m in ((SCHOOL.get('automation') or {}).get('modes') or {}).values():
+            if m.get('wall') == old:
+                m['wall'] = new
+    from .auto import AUTO, AUTO_LOCK
+    with AUTO_LOCK:
+        for m in AUTO['modes'].values():
+            if m.get('wall') == old:
+                m['wall'] = new
     school_save()
     return api_wall()
 

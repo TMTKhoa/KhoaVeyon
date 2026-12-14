@@ -10,7 +10,7 @@ Chương trình chạy trên **máy giáo viên (máy chủ Veyon)**, giao diệ
 
 > Chương trình không thay thế Veyon. Nó dùng Veyon để ra lệnh, và dùng file `KhoaVeyonServices.bat` đã cài trên các máy học sinh.
 
-**Phiên bản hiện tại: 6.0.0** (xem [kv/paths.py](kv/paths.py), biến `VERSION`, là nguồn số bản chính thức)
+**Phiên bản hiện tại: 6.1.0** (xem [kv/paths.py](kv/paths.py), biến `VERSION`, là nguồn số bản chính thức)
 
 ## Thiết lập ban đầu (tự động)
 
@@ -632,3 +632,8 @@ Tối ưu nhỏ, không đổi hành vi: bảng Trạng thái máy dò cổng Ve
 - **Màn hình giả lập Desktop:** icon vẽ đúng tỷ lệ với màn hình (trước đây to quá cỡ vì tính theo chiều rộng cửa sổ trình duyệt).
 - **Sửa lỗi kiểm tra cập nhật luôn báo "đã mới nhất":** khi kho GitHub chưa có Release mà có tag cũ (ví dụ `V5`) thì hàm dừng ở tag và không đọc `VERSION` ở nhánh chính. Giờ so sánh cả Release, mọi tag (lấy số lớn nhất) và `VERSION` trong nhánh chính rồi lấy bản cao nhất.
 - **Khóa Desktop chặt hơn (bổ sung):** xóa mục "Set as desktop background" khỏi menu chuột phải file ảnh, ẩn trang Personalization trong Cài đặt, tắt Display kiểu cũ, cố định cỡ icon 48 px (Ctrl + lăn chuột bị đưa về). Chương trình giữ chạy mức ưu tiên thấp nhất, chu kỳ 2 giây, chỉ đọc lại cấu hình khi file đổi để không làm chậm máy yếu.
+
+## 6.1.0
+- **Gộp "Hình nền máy học sinh" (Tương tác) vào trang Desktop học sinh:** một màn hình giả lập có tiêu đề, tên em và icon; một bộ điều khiển hình nền; nút gửi xuống làm tuần tự (thiết kế, khóa Desktop, rồi hình nền có tên em).
+- **Mẫu đã lưu gồm cả hình nền lẫn bố cục icon:** thêm Đổi tên (liên kết chế độ tự động tự cập nhật theo) và hỏi xác nhận khi ghi đè. Mẫu cũ vẫn dùng được.
+- Sửa lỗi ô chọn lớp ở hình nền hiện `[object Object]`.
