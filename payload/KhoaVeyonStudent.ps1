@@ -676,6 +676,7 @@ try {
     Add-Type -Namespace KV -Name Wp -MemberDefinition '[System.Runtime.InteropServices.DllImport("user32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)] public static extern int SystemParametersInfo(int a, int b, string c, int d);'
     $WallDir  = Join-Path $env:LOCALAPPDATA 'KhoaVeyon'
     $WallOrig = Join-Path $WallDir 'wall-orig.txt'
+    $WallLast = Join-Path $WallDir 'wall-last.json'
     $WallPol  = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Policies\ActiveDesktop'
     function Set-WallLock([bool]$on) {
         try {
@@ -750,14 +751,39 @@ try {
         Move-Item -LiteralPath $tmp -Destination $out -Force
         Set-Wall $out
         if ($msg.lock -eq $true) { Set-WallLock $true }
+        try { [System.IO.File]::WriteAllText($WallLast, ($msg | ConvertTo-Json -Compress), $utf8) } catch { }   # nhớ để tự vẽ lại nếu máy khởi động lại mà mất hình nền
     }
     function Restore-Wallpaper {
+        Remove-Item -LiteralPath $WallLast -Force -ErrorAction SilentlyContinue
         Set-WallLock $false
         if (Test-Path -LiteralPath $WallOrig) {
             $o = [System.IO.File]::ReadAllText($WallOrig, $utf8).Trim()
             Set-Wall $o   # chuỗi rỗng nghĩa là nền trơn như ban đầu
             Remove-Item -LiteralPath $WallOrig -Force -ErrorAction SilentlyContinue
         }
+    }
+
+    # ---------- tự phục hồi hình nền theo tiết sau khi khởi động lại (Windows/hồ sơ người dùng có thể đặt lại nền lúc đăng nhập) ----------
+    $script:wallHealAt = @([DateTime]::Now.AddSeconds(20), [DateTime]::Now.AddSeconds(75), [DateTime]::Now.AddMinutes(4))
+    $script:wallHealLast = [DateTime]::Now
+    function Wall-Heal {
+        if (-not (Test-Path -LiteralPath $WallLast)) { return }
+        $now = [DateTime]::Now
+        $boot = $false
+        if ($script:wallHealAt.Count -gt 0 -and $now -ge $script:wallHealAt[0]) { $boot = $true; $script:wallHealAt = @($script:wallHealAt | Select-Object -Skip 1) }
+        $msg = $null
+        try { $msg = Get-Content -LiteralPath $WallLast -Raw -Encoding UTF8 | ConvertFrom-Json } catch { return }
+        if ($msg -eq $null) { return }
+        $png = Join-Path $WallDir 'wall.png'
+        $keep = ($msg.lock -eq $true)   # có khóa thì giữ liên tục; không khóa thì chỉ khôi phục lúc vừa khởi động để học sinh vẫn tự đổi được
+        if (-not $boot -and -not ($keep -and ($now - $script:wallHealLast).TotalSeconds -ge 60)) { return }
+        $script:wallHealLast = $now
+        $cur = ''
+        try { $cur = [string](Get-ItemProperty 'HKCU:\Control Panel\Desktop').WallPaper } catch { }
+        if ((Test-Path -LiteralPath $png) -and $cur -ieq $png) { return }
+        if (-not $boot -and -not $keep) { return }
+        Log ('wall heal: hình nền hiện tại "' + $cur + '" khác hình nền theo tiết, vẽ lại')
+        Show-Wallpaper $msg
     }
 
     # ---------- báo cửa sổ đang ở trước cho trang Monitor (chỉ khi đổi, tối thiểu 10 giây một lần; máy giáo viên không phải hỏi) ----------
@@ -1090,6 +1116,7 @@ try {
             Read-Inbox
             try { Report-Activity } catch { }
             try { Nl-Tick } catch { Log ('netlock: ' + $_.Exception.Message) }
+            try { Wall-Heal } catch { Log ('wall heal: ' + $_.Exception.Message) }
             if ($script:liveUntil -gt $now -and ($now - $script:lastThumb).TotalSeconds -ge $script:liveSec) { $script:lastThumb = $now; try { Send-Thumb } catch { Log ('thumb: ' + $_.Exception.Message) } }
             elseif ($script:liveUntil -ne [DateTime]::MinValue -and $script:liveUntil -le $now) { $script:liveUntil = [DateTime]::MinValue; Update-Pill }
             foreach ($f in $script:blockForms) { try { $f.TopMost = $true; $f.Activate() } catch {} }

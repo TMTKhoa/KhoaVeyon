@@ -38,14 +38,15 @@ setInterval(pollInteract, 2500);
 
 /* Gọn trang: mỗi khối là một mục xếp lại được (nhớ trạng thái), mô tả dài chuyển thành dấu “?” */
 S.ixOpen = S.ixOpen || {};
-const IX_OPEN_DEFAULT = ['✋', 'Nhắn tin', '🎲'];
+const IX_OPEN_DEFAULT = ['✋', 'Nhắn tin'];
 function ixFold(html) {
   return html.replace(/<section class="card"><h3>([\s\S]*?)<\/h3>([\s\S]*?)<\/section>/g, (m, title, rest) => {
-    const id = title.replace(/<[^>]*>/g, '').trim().slice(0, 24);
+    const id = title.replace(/<[^>]*>/g, '').replace(/\s*\d+$/, '').trim().slice(0, 24);
     let tip = '';
     rest = rest.replace(/<p class="sub">([\s\S]*?)<\/p>/, (mm, t) => { tip = t.replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim(); return ''; });
     const open = id in S.ixOpen ? S.ixOpen[id] : IX_OPEN_DEFAULT.some(k => id.startsWith(k));
-    return `<section class="card"><details class="fold" data-fold="${esc(id)}" ${open ? 'open' : ''}><summary><h3 style="display:inline-block;margin:0">${title}</h3>${tip ? ` <span class="qm" title="${esc(tip)}" style="cursor:help;border:1px solid currentColor;border-radius:50%;padding:0 6px;font-size:12px;opacity:.7">?</span>` : ''}</summary><div style="margin-top:10px">${rest}</div></details></section>`;
+    const cls = id.startsWith('✋') ? 'ixlive ixhand' + (/>[1-9]\d*</.test(title) ? ' has' : '') : id.startsWith('Nhắn tin') ? 'ixlive ixmsg' : '';
+    return `<section class="card ${cls}"><details class="fold" data-fold="${esc(id)}" ${open ? 'open' : ''}><summary><h3 style="display:inline-block;margin:0">${title}</h3>${tip ? ` <span class="qm" title="${esc(tip)}" style="cursor:help;border:1px solid currentColor;border-radius:50%;padding:0 6px;font-size:12px;opacity:.7">?</span>` : ''}</summary><div style="margin-top:10px">${rest}</div></details></section>`;
   });
 }
 document.addEventListener('toggle', e => { const d = e.target; if (d && d.dataset && d.dataset.fold) S.ixOpen[d.dataset.fold] = d.open; }, true);
@@ -66,8 +67,8 @@ function viewInteract() {
       : `<tr><td><b>${esc(r.name || r.host)}</b>${r.name ? `<div class="muted" style="font-size:12px">${esc(r.host)}</div>` : ''}</td><td>${esc(fmtDur(r.total))}</td><td>${r.procs.map(p => `${esc(p.name)} <span class="muted">${esc(fmtDur(p.sec))}</span>`).join('<br>')}</td><td style="font-size:12.5px">${r.titles.slice(0, 3).map(p => `${esc(p.name.slice(0, 70))} <span class="muted">${esc(fmtDur(p.sec))}</span>`).join('<br>')}</td></tr>`).join('')}</tbody></table>
       <div class="row" style="margin-top:8px"><button class="btn ghost sm" data-ix="usagecsv">⬇ Xuất CSV</button></div>`;
   }
-  return ixFold(`<div class="stack">
-    <section class="card"><h3>✋ Học sinh giơ tay <span class="badge">${I.hands.length}</span></h3>
+  return ixFold(`<div class="ix">
+    <section class="card"><h3>✋ Học sinh giơ tay <span class="hcount">${I.hands.length}</span></h3>
       <div class="row" style="flex-wrap:wrap;gap:16px;margin-bottom:8px">
         <label class="switch" title="Tắt thì nút “Giơ tay” biến mất trên máy học sinh, chỉ còn “Nộp bài”"><input type="checkbox" data-ev="handopt" ${I.hand_enabled === false ? '' : 'checked'}><span class="tr"></span><span>Cho phép giơ tay</span></label>
         <label class="switch" title="Thanh nút xanh ở góc phải dưới máy học sinh. Tắt tạm khi nó che bài; học sinh vẫn nhận tin nhắn, khóa màn hình, bài kiểm tra từ thầy/cô"><input type="checkbox" data-ev="baropt" ${I.bar_enabled === false ? '' : 'checked'}><span class="tr"></span><span>Hiện thanh hỗ trợ học sinh</span></label></div>${hands}</section>
