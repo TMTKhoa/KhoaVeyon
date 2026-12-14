@@ -211,10 +211,15 @@ function Take-Shot($kind, $name, $title) {
 
 # ---------- Thong bao cho hoc sinh (chi khi NotifyStudent=1) ----------
 # Bang thong bao chay trong runspace rieng (STA) de vong giam sat khong bi dung trong luc bang dang hien.
+# Bang thong bao KHONG chiem tieu diem (WS_EX_NOACTIVATE + ShowWithoutActivation): neu chiem tieu diem thi trang web toan man hinh (F11, bai thi
+# chong thoat) thay cua so mat focus va bao dong ngay luc giam sat chup man hinh.
+if (-not ('KvNoAct' -as [type])) {
+    Add-Type -ReferencedAssemblies System.Windows.Forms, System.Drawing -TypeDefinition 'using System.Windows.Forms; public class KvNoAct : Form { protected override bool ShowWithoutActivation { get { return true; } } protected override CreateParams CreateParams { get { CreateParams cp = base.CreateParams; cp.ExStyle |= 0x08000000 | 0x00000080; return cp; } } }'
+}
 $popupCode = {
     param($head, $body, $secs)
     Add-Type -AssemblyName System.Windows.Forms, System.Drawing
-    $f = New-Object System.Windows.Forms.Form
+    $f = New-Object KvNoAct
     $f.FormBorderStyle = 'None'; $f.TopMost = $true; $f.ShowInTaskbar = $false; $f.StartPosition = 'Manual'
     $f.BackColor = [System.Drawing.Color]::FromArgb(183, 28, 28); $f.Padding = New-Object System.Windows.Forms.Padding(18, 14, 18, 14)
     $wa = [System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea
@@ -231,7 +236,7 @@ $popupCode = {
     $t.add_Tick({ $t.Stop(); $f.Close() })
     $f.add_Click({ $f.Close() }); $lb.add_Click({ $f.Close() }); $lh.add_Click({ $f.Close() })
     $f.add_Shown({ $t.Start() })
-    [void]$f.ShowDialog()
+    [System.Windows.Forms.Application]::Run($f)
     $t.Dispose(); $f.Dispose()
 }
 $popupPS = $null; $popupAR = $null

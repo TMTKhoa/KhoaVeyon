@@ -10,7 +10,7 @@ Chương trình chạy trên **máy giáo viên (máy chủ Veyon)**, giao diệ
 
 > Chương trình không thay thế Veyon. Nó dùng Veyon để ra lệnh, và dùng file `KhoaVeyonServices.bat` đã cài trên các máy học sinh.
 
-**Phiên bản hiện tại: 6.4.0** (xem [kv/paths.py](kv/paths.py), biến `VERSION`, là nguồn số bản chính thức)
+**Phiên bản hiện tại: 6.4.1** (xem [kv/paths.py](kv/paths.py), biến `VERSION`, là nguồn số bản chính thức)
 
 ## Thiết lập ban đầu (tự động)
 
@@ -653,3 +653,6 @@ Tối ưu nhỏ, không đổi hành vi: bảng Trạng thái máy dò cổng Ve
 ## 6.4.0
 - **Trang Tương tác thiết kế lại:** hai khối đang diễn ra (Giơ tay, Nhắn tin) luôn nằm đầu trang, rộng hết hàng và có vạch màu bên trái (vàng khi có em giơ tay, kèm số đếm nhấp nháy ba lần; xanh cho nhắn tin). Các công cụ còn lại là lưới ô phẳng, bấm vào ô thì mở rộng hết hàng. Nội dung căn trái theo tiêu đề, rộng tối đa 1180 px nên không bị kéo giãn trên màn hình lớn. Nút “Khóa màn hình” đổi thành viền đỏ, chỉ đặc khi rê chuột, tránh bấm nhầm. Giao diện nằm riêng ở `web/css/09-interact.css`.
 - **Hình nền theo tiết tự phục hồi sau khi khởi động lại:** trợ lý học sinh nhớ hình nền cuối cùng (`wall-last.json`); lúc 20 giây, 75 giây và 4 phút sau khi mở máy, nếu hình nền hiện tại không còn là hình nền theo tiết thì vẽ lại. Hình có bật “không cho đổi” thì được giữ liên tục mỗi 60 giây. “Trả hình nền cũ” xóa bản nhớ này. Lý do mỗi lần ghi trong `student.log` (dòng `wall heal`).
+
+## 6.4.1
+- **Giám sát chụp màn hình không còn làm trang web toàn màn hình (F11, bài thi chống thoát) báo động:** bảng thông báo “màn hình đã được chụp” trên máy học sinh trước đây chiếm tiêu điểm nên trình duyệt mất focus. Nay bảng hiện mà không chiếm tiêu điểm (`WS_EX_NOACTIVATE`), đã thử: cửa sổ đang ở trước không đổi khi bảng hiện. Cần bấm tắt rồi bật lại “Giám sát” để máy học sinh nhận script mới. Muốn không có bảng nào thì tắt “Báo cho học sinh biết khi bị chụp” trong cài đặt giám sát.
