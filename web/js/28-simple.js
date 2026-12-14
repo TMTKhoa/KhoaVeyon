@@ -1,6 +1,6 @@
 // KhoaVeyon - Giao diện rút gọn: Khóa / Mở cả lớp, Sửa máy tính (quét → chẩn đoán → sửa), thiết kế Desktop học sinh
 /* ---------- chế độ giao diện: đầy đủ / rút gọn ---------- */
-const SIMPLE_NAV = ['home', 'keep', 'allow', 'block', 'vcfg', 'desk', 'settings'];   // trang hiện trong menu ở chế độ rút gọn
+const SIMPLE_NAV = ['home', 'keep', 'allow', 'block', 'vcfg', 'desk', 'remote', 'settings'];   // trang hiện trong menu ở chế độ rút gọn
 S.simple = {locked: false, busy: '', hosts_n: 0, since: 0, last: ''};
 S.repair = {running: false, steps: [], report: [], summary: ''};
 S.desk = null; S.deskBg = ''; S.homeWatch = false;

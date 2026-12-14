@@ -2333,7 +2333,12 @@ function Apply-Pol {
     Set-Reg "$polx\System" 'NoDispBackgroundPage' 1 'DWord'   # trang chon nen cua Display
     Set-Reg "$polx\System" 'NoDispCPL' 1 'DWord'              # tat han Display / Personalization kieu cu
     Remove-ItemProperty -Path "$polx\Explorer" -Name NoViewContextMenu -ErrorAction SilentlyContinue   # chuot phai dung lai duoc (ban cu tat han)
-    foreach ($pn in @('NewStartPanel', 'ClassicStartMenu')) { foreach ($g in $hideGuids) { Set-Reg "$hideKey\$pn" $g 1 'DWord' } }
+    Set-Reg 'HKCU:\Software\Policies\Microsoft\WindowsStore' 'RemoveWindowsStore' 1 'DWord'   # Microsoft Store: tat (ban Pro/Education/Enterprise)
+    $hid = $false
+    foreach ($pn in @('NewStartPanel', 'ClassicStartMenu')) { foreach ($g in $hideGuids) {
+        if ((Get-ItemProperty -Path "$hideKey\$pn" -Name $g -ErrorAction SilentlyContinue).$g -ne 1) { $hid = $true }
+        Set-Reg "$hideKey\$pn" $g 1 'DWord' } }
+    if ($hid) { try { [KvDesk]::Refresh() } catch {} }   # vua doi danh sach icon he thong (Control Panel, This PC...): ve lai Desktop ngay
 }
 # Cai dat Ease of Access: co chu, bo loc mau, kinh lup bi hoc sinh doi thi dua ve mac dinh (chay cung nhip Apply-Pol, 20 giay mot lan)
 function Fix-Access {
@@ -2347,13 +2352,14 @@ function Fix-Access {
         $cf = 'HKCU:\Software\Microsoft\ColorFiltering'
         $ca = (Get-ItemProperty -Path $cf -Name Active -ErrorAction SilentlyContinue).Active
         if ($ca -eq 1) { Set-ItemProperty -Path $cf -Name Active -Value 0 -Type DWord }
-        Get-Process -Name Magnify -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+        Get-Process -Name Magnify, WinStore.App -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue   # kinh lup, Microsoft Store
     } catch {}
 }
 function Clear-Pol {
     Remove-ItemProperty -Path "$polx\ActiveDesktop" -Name NoChangingWallPaper -ErrorAction SilentlyContinue
     Remove-ItemProperty -Path "$polx\Explorer" -Name NoThemesTab, NoViewContextMenu -ErrorAction SilentlyContinue
     Remove-ItemProperty -Path "$polx\System" -Name NoDispBackgroundPage, NoDispCPL -ErrorAction SilentlyContinue
+    Remove-ItemProperty -Path 'HKCU:\Software\Policies\Microsoft\WindowsStore' -Name RemoveWindowsStore -ErrorAction SilentlyContinue
     foreach ($pn in @('NewStartPanel', 'ClassicStartMenu')) { foreach ($g in $hideGuids) { Remove-ItemProperty -Path "$hideKey\$pn" -Name $g -ErrorAction SilentlyContinue } }
 }
 
@@ -2480,6 +2486,7 @@ Clear-Pol
             Remove-ItemProperty -Path "$pl\ActiveDesktop" -Name NoChangingWallPaper -ErrorAction SilentlyContinue
             Remove-ItemProperty -Path "$pl\Explorer" -Name NoThemesTab, NoViewContextMenu -ErrorAction SilentlyContinue
             Remove-ItemProperty -Path "$pl\System" -Name NoDispBackgroundPage, NoDispCPL -ErrorAction SilentlyContinue
+            Remove-ItemProperty -Path "$hive\Software\Policies\Microsoft\WindowsStore" -Name RemoveWindowsStore -ErrorAction SilentlyContinue
             foreach ($pn in @('NewStartPanel', 'ClassicStartMenu')) {
                 foreach ($g in @('{20D04FE0-3AEA-1069-A2D8-08002B30309D}', '{645FF040-5081-101B-9F08-00AA002F954E}', '{59031a47-3f72-44a7-89c5-5595fe6b30ee}', '{F02C1A0D-BE21-4350-88B0-7367FC96EF3C}', '{5399E694-6CE5-4D6D-8DCE-D0E2E5A5E5E4}')) {
                     Remove-ItemProperty -Path "$hive\Software\Microsoft\Windows\CurrentVersion\Explorer\HideDesktopIcons\$pn" -Name $g -ErrorAction SilentlyContinue

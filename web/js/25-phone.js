@@ -16,8 +16,8 @@ function viewPhone() {
 }
 async function phoneRefresh() {
   try { S.phone.st = await api('/api/phone_state', undefined, {quiet: true}); } catch (e) { S.phone.st = {on: false, qr: '', url: '', left: 0, devices: []}; }
-  if (S.page === 'interact') render();
-  if (S.phone.st.on && !S.phone.timer) S.phone.timer = setInterval(() => { if (S.page !== 'interact' || !(S.phone.st && S.phone.st.on)) return; if (!document.activeElement.matches('input,textarea,select')) phoneRefresh(); }, 8000);
+  if (['interact', 'remote'].includes(S.page)) render();
+  if (S.phone.st.on && !S.phone.timer) S.phone.timer = setInterval(() => { if (!['interact', 'remote'].includes(S.page) || !(S.phone.st && S.phone.st.on)) return; if (!document.activeElement.matches('input,textarea,select')) phoneRefresh(); }, 8000);
 }
 document.addEventListener('click', async e => {
   const el = e.target.closest('[data-ph]'); if (!el) return;
@@ -47,8 +47,8 @@ function viewRadmin() {
 }
 async function radminRefresh() {
   try { S.radmin.st = await api('/api/radmin_state', undefined, {quiet: true}); } catch (e) { S.radmin.st = {on: false, pin: '', url: '', left: 0, full: false, sessions: []}; }
-  if (S.page === 'interact') render();
-  if (S.radmin.st.on && !S.radmin.timer) S.radmin.timer = setInterval(() => { if (S.page !== 'interact' || !(S.radmin.st && S.radmin.st.on)) return; if (!document.activeElement.matches('input,textarea,select')) radminRefresh(); }, 8000);
+  if (['interact', 'remote'].includes(S.page)) render();
+  if (S.radmin.st.on && !S.radmin.timer) S.radmin.timer = setInterval(() => { if (!['interact', 'remote'].includes(S.page) || !(S.radmin.st && S.radmin.st.on)) return; if (!document.activeElement.matches('input,textarea,select')) radminRefresh(); }, 8000);
 }
 document.addEventListener('click', async e => {
   const el = e.target.closest('[data-ra]'); if (!el) return;

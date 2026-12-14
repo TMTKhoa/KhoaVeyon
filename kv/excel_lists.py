@@ -140,7 +140,7 @@ LISTS = {
             'Không để dòng tiêu đề ở cột A. Lưu file thành C:\\cmd\\BlockAppList.xlsx.',
         ],
         'presets': {
-            'Steam': [('C:\\Program Files (x86)\\Steam', 'Steam - cả thư mục')],
+    'Steam': [('C:\\Program Files (x86)\\Steam', 'Steam - cả thư mục')],
             'Epic Games': [('C:\\Program Files\\Epic Games', 'Epic Games - cả thư mục')],
             'Roblox': [('C:\\Users\\*\\AppData\\Local\\Roblox', 'Roblox - cài trong hồ sơ từng học sinh')],
             'Thư mục game C:\\Games': [

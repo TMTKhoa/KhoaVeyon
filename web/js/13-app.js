@@ -53,6 +53,7 @@ function render(top) {
   else if (S.page === 'vcfg') v.innerHTML = viewVcfg();
   else if (S.page === 'viol') v.innerHTML = viewViol();
   else if (S.page === 'interact') v.innerHTML = viewInteract();
+  else if (S.page === 'remote') v.innerHTML = `<div class="stack">${viewPhone()}${viewRadmin()}</div>`;
   else if (S.page === 'school') v.innerHTML = viewSchool();
   else if (S.page === 'seats') v.innerHTML = viewSeatsPage();
   else if (S.page === 'report') v.innerHTML = viewReport();
