@@ -10,7 +10,7 @@ Chương trình chạy trên **máy giáo viên (máy chủ Veyon)**, giao diệ
 
 > Chương trình không thay thế Veyon. Nó dùng Veyon để ra lệnh, và dùng file `KhoaVeyonServices.bat` đã cài trên các máy học sinh.
 
-**Phiên bản hiện tại: 6.11.0** (xem [kv/paths.py](kv/paths.py), biến `VERSION`, là nguồn số bản chính thức)
+**Phiên bản hiện tại: 6.11.1** (xem [kv/paths.py](kv/paths.py), biến `VERSION`, là nguồn số bản chính thức)
 
 ## Thiết lập ban đầu (tự động)
 
@@ -688,3 +688,6 @@ Tối ưu nhỏ, không đổi hành vi: bảng Trạng thái máy dò cổng Ve
 - Giao diện rút gọn có mục "Điều khiển từ xa": bật điều khiển bằng điện thoại (QR) hoặc laptop riêng (PIN) ngay trong menu.
 - Khóa Desktop tắt Microsoft Store bằng chính sách (RemoveWindowsStore, cần Windows Pro/Education/Enterprise) và đóng Store nếu đang mở; mở khóa thì trả lại.
 - Khi danh sách icon hệ thống ẩn (Control Panel, This PC...) vừa được đặt, Desktop được vẽ lại ngay.
+
+## 6.11.1
+- Khóa Desktop: icon hệ thống không có trong thiết kế (Control Panel, This PC...) bị đẩy ra ngoài màn hình nếu vẫn còn hiện, vì không xóa được.

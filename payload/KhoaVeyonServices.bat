@@ -2276,7 +2276,14 @@ public static class KvDesk
                 string name = Encoding.Unicode.GetString(sb); int z = name.IndexOf('\0'); if (z >= 0) name = name.Substring(0, z);
                 int k = -1;
                 for (int j = 0; j < want.Length; j++) { if (string.Equals(want[j], name, StringComparison.OrdinalIgnoreCase)) { k = j; break; } }
-                if (k < 0) continue;
+                if (k < 0)
+                {
+                    // icon he thong khong nam trong thiet ke (Control Panel, This PC...): khong xoa duoc nen day ra ngoai man hinh
+                    int sx, sy;
+                    if (GetPos(hp, lv, mem, i, out sx, out sy) && sx > -1000)
+                        SendMessage(lv, 0x100F, new IntPtr(i), new IntPtr(0x0000 | (-3000 & 0xFFFF)));
+                    continue;
+                }
                 good++;
                 int[] fx; int px, py;
                 if (Fixed.TryGetValue(name, out fx))
