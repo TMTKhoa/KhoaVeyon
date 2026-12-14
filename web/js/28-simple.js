@@ -213,6 +213,7 @@ function viewDesk() {
           <button class="btn ghost" data-dkx="send">Chỉ gửi, chưa khóa</button>
           <button class="btn ghost" data-dkx="unlock">🔓 Mở khóa Desktop</button>
           <button class="btn ghost" data-dkx="restore">↩ Trả hình nền cũ</button>
+          <button class="btn ghost" data-dkx="uireset">🛠 Đặt lại chuột, cỡ chữ, màn hình</button>
         </div>
       </section>
       <div class="stack">
@@ -311,6 +312,12 @@ document.addEventListener('click', async e => {
     else if (v === 'restore') {
       if (!S.hosts.length) { toast('Chưa có máy học sinh nào.', 'warn'); return; }
       S.wfollow = false; await api('/api/wall_restore', {hosts: S.hosts}); openLog(); toast('Đang trả hình nền cũ', 'ok');
+    }
+    else if (v === 'uireset') {
+      if (!S.hosts.length) { toast('Chưa có máy học sinh nào.', 'warn'); return; }
+      const r = await modal({title: 'Đặt lại cài đặt máy học sinh về mặc định?', ok: 'Đặt lại', html: 'Đặt lại tốc độ chuột, nút chuột, cỡ chữ, cỡ con trỏ, bộ lọc màu, kính lúp và tương phản cao trên ' + S.hosts.length + ' máy.<label style="display:block;margin-top:10px"><input type="checkbox" id="rsDpi"> Cả tỉ lệ màn hình về 100% (có hiệu lực sau khi học sinh đăng xuất)</label>', collect: r => ({dpi: r.querySelector('#rsDpi').checked})});
+      if (!r) return;
+      await api('/api/ui_reset', {hosts: S.hosts, dpi: r.dpi}); openLog(); toast('Đang đặt lại cài đặt máy học sinh', 'ok');
     }
     else if (v === 'psave') {
       const spec = wallRead(); D_syncWall();

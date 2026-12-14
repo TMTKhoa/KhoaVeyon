@@ -10,7 +10,7 @@ Chương trình chạy trên **máy giáo viên (máy chủ Veyon)**, giao diệ
 
 > Chương trình không thay thế Veyon. Nó dùng Veyon để ra lệnh, và dùng file `KhoaVeyonServices.bat` đã cài trên các máy học sinh.
 
-**Phiên bản hiện tại: 6.6.0** (xem [kv/paths.py](kv/paths.py), biến `VERSION`, là nguồn số bản chính thức)
+**Phiên bản hiện tại: 6.7.0** (xem [kv/paths.py](kv/paths.py), biến `VERSION`, là nguồn số bản chính thức)
 
 ## Thiết lập ban đầu (tự động)
 
@@ -666,6 +666,10 @@ Tối ưu nhỏ, không đổi hành vi: bảng Trạng thái máy dò cổng Ve
 ## 6.6.0
 - **Khóa Desktop: chuột phải dùng lại được, học sinh khó phá bố cục hơn:**
   - Không còn tắt hẳn chuột phải trên Desktop và trong Explorer (bỏ `NoViewContextMenu`, máy cũ được gỡ khi guard chạy). Cỡ icon và vị trí icon vẫn do guard ghim lại, nên View và Sort by chỉ đổi được trong 1 đến 2 giây.
-  - Ẩn mục “New”, “Personalize” và “Display settings” khỏi menu chuột phải (Shell Extensions Blocked và `ProgrammaticAccessOnly`). Lưu ý: “New” cũng mất trong menu chuột phải của Explorer; vẫn tạo file được từ trong Word, Excel.
+  - Ẩn mục “Personalize” và “Display settings” khỏi menu chuột phải (`ProgrammaticAccessOnly`).
   - Settings ẩn thêm các trang cỡ chữ, màn hình và tỉ lệ phóng, cỡ con trỏ, bộ lọc màu, tương phản cao, kính lúp.
   - Guard đặt lại cỡ chữ về 100%, tắt bộ lọc màu và đóng Kính lúp mỗi 20 giây. Cần bấm “Khóa Desktop” lại để máy học sinh nhận bản mới.
+
+## 6.7.0
+- **Nút “Đặt lại chuột, cỡ chữ, màn hình” trên trang Desktop học sinh:** gửi lệnh `uireset` cho các máy đang chọn; trợ lý học sinh đặt lại tốc độ chuột, nút chuột, nhấp đôi, vệt con trỏ, cỡ con trỏ, cỡ chữ, bộ lọc màu, kính lúp, tương phản cao về mặc định (ghi `ui reset` trong `student.log`). Tùy chọn “tỉ lệ màn hình về 100%” có hiệu lực sau khi học sinh đăng xuất.
+- **Không còn chặn mục “New” của menu chuột phải** (chặn kiểu này ảnh hưởng cả Explorer). Desktop học sinh vốn đã bị cấm tạo file, nên “New” trên Desktop không tạo được gì.

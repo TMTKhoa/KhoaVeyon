@@ -2086,10 +2086,9 @@ while (-not (Test-Path `$stop)) {
                     if (Test-Path -LiteralPath $v) { New-ItemProperty -LiteralPath $v -Name 'ProgrammaticAccessOnly' -Value '' -PropertyType String -Force | Out-Null }
                 }
             } catch { Log ('DESKLOCK: cannot hide Set-as-background menu: ' + $_.Exception.Message) }
-            try {   # An "New", "Personalize", "Display settings" khoi menu chuot phai (chuot phai van dung duoc, View/Sort do guard ghim lai)
+            try {   # An "Personalize", "Display settings" khoi menu chuot phai ("New" khong chan: Desktop da bi cam tao file, Explorer van can New) (chuot phai van dung duoc, View/Sort do guard ghim lai)
                 $blk = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Shell Extensions\Blocked'
                 if (-not (Test-Path $blk)) { New-Item -Path $blk -Force | Out-Null }
-                New-ItemProperty -Path $blk -Name '{D969A300-E7FF-11d0-A93B-00A0C90F2719}' -Value 'KhoaVeyon' -PropertyType String -Force | Out-Null
                 foreach ($vn in @('Personalize', 'Display')) {
                     $vk = 'HKLM:\SOFTWARE\Classes\DesktopBackground\Shell\' + $vn
                     if (Test-Path -LiteralPath $vk) { New-ItemProperty -LiteralPath $vk -Name 'ProgrammaticAccessOnly' -Value '' -PropertyType String -Force | Out-Null }

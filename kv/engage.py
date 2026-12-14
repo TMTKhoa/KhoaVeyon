@@ -242,6 +242,19 @@ def api_wall_apply(b):
     return {'ok': True, 'count': len(hosts)}
 
 
+def job_ui_reset(hosts, dpi):
+    send_message(hosts, {'type': 'uireset', 'dpi': bool(dpi)})
+
+
+def api_ui_reset(b):
+    """Dat lại chuột, cỡ chữ, bộ lọc màu, kính lúp, tương phản cao (và tỉ lệ màn hình nếu dpi) về mặc định trên máy học sinh."""
+    hosts = clean_hosts(b.get('hosts'))
+    if not hosts:
+        raise ApiError('Chưa có máy nào')
+    start_job(job_ui_reset, hosts, b.get('dpi') is True)
+    return {'ok': True, 'count': len(hosts)}
+
+
 def api_wall_restore(b):
     hosts = clean_hosts(b.get('hosts'))
     if not hosts:

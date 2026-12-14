@@ -753,6 +753,47 @@ try {
         if ($msg.lock -eq $true) { Set-WallLock $true }
         try { [System.IO.File]::WriteAllText($WallLast, ($msg | ConvertTo-Json -Compress), $utf8) } catch { }   # nhớ để tự vẽ lại nếu máy khởi động lại mà mất hình nền
     }
+    # Dat lai chuot, co chu, bo loc mau, kinh lup, tuong phan cao (va ti le man hinh neu duoc yeu cau) ve mac dinh khi hoc sinh nghich cai dat
+    function Reset-UiSettings($msg) {
+        if (-not ('KV.UiReset' -as [type])) {
+            Add-Type -Namespace KV -Name UiReset -MemberDefinition @'
+[System.Runtime.InteropServices.DllImport("user32.dll", EntryPoint = "SystemParametersInfoW")] static extern bool SpiI(uint a, uint b, System.IntPtr c, uint d);
+[System.Runtime.InteropServices.DllImport("user32.dll", EntryPoint = "SystemParametersInfoW")] static extern bool SpiM(uint a, uint b, int[] c, uint d);
+[System.Runtime.InteropServices.DllImport("user32.dll", EntryPoint = "SystemParametersInfoW")] static extern bool SpiH(uint a, uint b, ref HC c, uint d);
+[System.Runtime.InteropServices.DllImport("user32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)] static extern System.IntPtr SendMessageTimeout(System.IntPtr h, uint m, System.IntPtr w, string l, uint f, uint t, out System.IntPtr r);
+[System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)] struct HC { public uint cb; public uint flags; public System.IntPtr scheme; }
+public static void Run() {
+    SpiI(0x71, 0, (System.IntPtr)10, 3);          // toc do con tro 10/20
+    SpiI(0x21, 0, System.IntPtr.Zero, 3);         // khong doi nut trai phai
+    SpiI(0x20, 500, System.IntPtr.Zero, 3);       // thoi gian nhap doi 500 ms
+    SpiI(0x5D, 0, System.IntPtr.Zero, 3);         // khong de vet con tro
+    SpiI(0x69, 3, System.IntPtr.Zero, 3);         // con lan: 3 dong
+    SpiM(0x4, 0, new int[] { 6, 10, 1 }, 3);      // tang toc con tro mac dinh
+    HC h = new HC(); h.cb = (uint)System.Runtime.InteropServices.Marshal.SizeOf(typeof(HC)); h.flags = 0; SpiH(0x43, h.cb, ref h, 3);   // tat tuong phan cao
+    SpiI(0x57, 0, System.IntPtr.Zero, 0);         // nap lai con tro
+    System.IntPtr r; SendMessageTimeout(new System.IntPtr(0xFFFF), 0x1A, System.IntPtr.Zero, "TextScaleFactor", 2, 1500, out r);
+}
+'@
+        }
+        try {
+            $ak = 'HKCU:\Software\Microsoft\Accessibility'
+            if (-not (Test-Path $ak)) { New-Item -Path $ak -Force | Out-Null }
+            Set-ItemProperty -Path $ak -Name TextScaleFactor -Value 100 -Type DWord
+            Set-ItemProperty -Path $ak -Name CursorSize -Value 1 -Type DWord
+            Set-ItemProperty -Path 'HKCU:\Control Panel\Cursors' -Name CursorBaseSize -Value 32 -Type DWord -ErrorAction SilentlyContinue
+            $cf = 'HKCU:\Software\Microsoft\ColorFiltering'
+            if (Test-Path $cf) { Set-ItemProperty -Path $cf -Name Active -Value 0 -Type DWord }
+            Get-Process -Name Magnify -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+            [KV.UiReset]::Run()
+            if ($msg.dpi -eq $true) {
+                Set-ItemProperty -Path 'HKCU:\Control Panel\Desktop' -Name LogPixels -Value 96 -Type DWord
+                Set-ItemProperty -Path 'HKCU:\Control Panel\Desktop' -Name Win8DpiScaling -Value 0 -Type DWord
+                $wm = 'HKCU:\Control Panel\Desktop\WindowMetrics'
+                if (Test-Path $wm) { Set-ItemProperty -Path $wm -Name AppliedDPI -Value 96 -Type DWord }
+            }
+            Log ('ui reset: da dat lai chuot, co chu, bo loc mau, kinh lup' + $(if ($msg.dpi -eq $true) { ', ti le man hinh 100% (co hieu luc sau khi dang xuat)' } else { '' }))
+        } catch { Log ('ui reset: ' + $_.Exception.Message) }
+    }
     function Restore-Wallpaper {
         Remove-Item -LiteralPath $WallLast -Force -ErrorAction SilentlyContinue
         Set-WallLock $false
@@ -1083,6 +1124,7 @@ try {
                     }
                     'clear'    { Close-Block }
                     'netlock'  { [System.IO.File]::WriteAllText($NlFile, ($msg | ConvertTo-Json -Compress), $utf8); Load-NlCfg }
+                    'uireset'  { Reset-UiSettings $msg }
                     'wallpaper' { if ($msg.restore -eq $true) { Restore-Wallpaper } else { Show-Wallpaper $msg } }
                     'timer'    { if ($msg.cancel -eq $true) { Stop-Timer } else { Start-Timer ([int]$msg.secs) ([string]$msg.label) } }
                     'reactclear' { Set-React '' }
