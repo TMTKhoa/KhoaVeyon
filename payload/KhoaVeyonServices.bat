@@ -2369,7 +2369,8 @@ function Apply-Pol {
     Set-Reg "$polx\System" 'NoDispBackgroundPage' 1 'DWord'   # trang chon nen cua Display
     Set-Reg "$polx\System" 'NoDispCPL' 1 'DWord'              # tat han Display / Personalization kieu cu
     Remove-ItemProperty -Path "$polx\Explorer" -Name NoViewContextMenu -ErrorAction SilentlyContinue   # chuot phai dung lai duoc (ban cu tat han)
-    # Control Panel: chi hien 1 muc vo hai (AutoPlay) nen hoc sinh mo ra cung khong chinh duoc gi; Settings van dung duoc (cac trang nhay cam da an rieng)
+    # Control Panel va Settings (Win+I, menu Start, ms-settings:): chan han bang NoControlPanel; RestrictCpl ben duoi la lop du phong neu chinh sach nay bi go
+    Set-Reg "$polx\Explorer" 'NoControlPanel' 1 'DWord'
     Set-Reg "$polx\Explorer" 'RestrictCpl' 1 'DWord'
     Set-Reg "$polx\Explorer\RestrictCpl" '1' 'Microsoft.AutoPlay' 'String'
     Set-Reg 'HKCU:\Software\Policies\Microsoft\WindowsStore' 'RemoveWindowsStore' 1 'DWord'   # Microsoft Store: tat (ban Pro/Education/Enterprise)
@@ -2401,6 +2402,7 @@ function Clear-Pol {
     Remove-ItemProperty -Path 'HKCU:\Software\Policies\Microsoft\WindowsStore' -Name RemoveWindowsStore -ErrorAction SilentlyContinue
     Remove-ItemProperty -Path "$polx\Explorer" -Name RestrictCpl -ErrorAction SilentlyContinue
     Remove-Item -Path "$polx\Explorer\RestrictCpl" -Recurse -ErrorAction SilentlyContinue
+    if ((Get-ItemProperty -Path "$polx\Explorer" -Name RestrictRun -ErrorAction SilentlyContinue).RestrictRun -ne 1) { Remove-ItemProperty -Path "$polx\Explorer" -Name NoControlPanel -ErrorAction SilentlyContinue }   # khoa ung dung con bat thi van giu chan Settings
     foreach ($pn in @('NewStartPanel', 'ClassicStartMenu')) { foreach ($g in $hideGuids) { Remove-ItemProperty -Path "$hideKey\$pn" -Name $g -ErrorAction SilentlyContinue } }
 }
 
@@ -2425,7 +2427,8 @@ while (Test-Path -LiteralPath $flag) {
     # chi doc lai desk.json va dung lai danh sach icon khi file doi (khong lam moi giay)
     $ct = (Get-Item -LiteralPath $cfgPath -ErrorAction SilentlyContinue).LastWriteTimeUtc
     if ($ct -ne $cfgTime) {
-        $cfgTime = $ct; $c = Read-Cfg
+        $c2 = Read-Cfg   # doc loi (file dang bi khoa hoac dang duoc quet luc may vua khoi dong) thi KHONG ghi nho gio: vong sau thu lai, neu khong se mat ca thiet ke Desktop den lan giao vien day lai
+        if ($c2 -or -not $ct) { $cfgTime = $ct; $c = $c2 }
         $stamp = ''
         if ($c -and $c.stamp) { $stamp = [string]$c.stamp }
         $names = $null
@@ -2444,6 +2447,7 @@ while (Test-Path -LiteralPath $flag) {
         }
     }
     $applied = $false
+    if ($c) { Get-Process -Name SystemSettings -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue }   # Settings lo mo duoc (vd. Win11 mo qua duong khac) thi dong lai
     if ($stamp) { try { $applied = (((Get-Content -LiteralPath $mark -Raw -ErrorAction Stop) + '').Trim() -eq $stamp) } catch {} }
     if ($c -and -not $polDone) { Apply-Pol; Fix-Access; [KvDesk]::Refresh(); $polDone = $true }
     elseif ($c -and $tick % 10 -eq 3) { Apply-Pol; Fix-Access }   # 20 giay mot lan   # tro ly hoc sinh co the go chinh sach hinh nen khi tra hinh nen cu: dat lai
@@ -2530,6 +2534,7 @@ Clear-Pol
             Remove-ItemProperty -Path "$hive\Software\Policies\Microsoft\WindowsStore" -Name RemoveWindowsStore -ErrorAction SilentlyContinue
             Remove-ItemProperty -Path "$pl\Explorer" -Name RestrictCpl -ErrorAction SilentlyContinue
             Remove-Item -Path "$pl\Explorer\RestrictCpl" -Recurse -ErrorAction SilentlyContinue
+            if ((Get-ItemProperty -Path "$pl\Explorer" -Name RestrictRun -ErrorAction SilentlyContinue).RestrictRun -ne 1) { Remove-ItemProperty -Path "$pl\Explorer" -Name NoControlPanel -ErrorAction SilentlyContinue }
             foreach ($pn in @('NewStartPanel', 'ClassicStartMenu')) {
                 foreach ($g in @('{20D04FE0-3AEA-1069-A2D8-08002B30309D}', '{645FF040-5081-101B-9F08-00AA002F954E}', '{59031a47-3f72-44a7-89c5-5595fe6b30ee}', '{F02C1A0D-BE21-4350-88B0-7367FC96EF3C}', '{5399E694-6CE5-4D6D-8DCE-D0E2E5A5E5E4}')) {
                     Remove-ItemProperty -Path "$hive\Software\Microsoft\Windows\CurrentVersion\Explorer\HideDesktopIcons\$pn" -Name $g -ErrorAction SilentlyContinue

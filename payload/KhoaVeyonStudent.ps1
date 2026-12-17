@@ -755,8 +755,36 @@ try {
     }
     # Dat lai chuot, co chu, bo loc mau, kinh lup, tuong phan cao (va ti le man hinh neu duoc yeu cau) ve mac dinh khi hoc sinh nghich cai dat
     function Reset-UiSettings($msg) {
-        if (-not ('KV.UiReset' -as [type])) {
-            Add-Type -Namespace KV -Name UiReset -MemberDefinition @'
+        # Moi nhom buoc chay trong try rieng: mot buoc loi khong lam bo qua cac buoc sau (truoc day loi o buoc dau thi nut "dat lai" khong lam gi ca)
+        $fails = @()
+        $ak = 'HKCU:\Software\Microsoft\Accessibility'
+        try {   # co chu, kich co con tro, mau con tro (Windows 11: trang / den / dao mau / tuy chinh)
+            if (-not (Test-Path $ak)) { New-Item -Path $ak -Force | Out-Null }
+            Set-ItemProperty -Path $ak -Name TextScaleFactor -Value 100 -Type DWord
+            Set-ItemProperty -Path $ak -Name CursorSize -Value 1 -Type DWord
+            Set-ItemProperty -Path $ak -Name CursorType -Value 0 -Type DWord   # 0 = con tro trang (mac dinh)
+            Remove-ItemProperty -Path $ak -Name CursorColor -ErrorAction SilentlyContinue   # bo mau con tro tuy chinh
+        } catch { $fails += ('co chu/mau con tro: ' + $_.Exception.Message) }
+        try {   # bo con tro chuot ve "Windows Default" (hoc sinh hay chon bo Windows Black, con tro lon, con tro khac mau...)
+            $ck = 'HKCU:\Control Panel\Cursors'
+            if (-not (Test-Path $ck)) { New-Item -Path $ck -Force | Out-Null }
+            $cd = Join-Path $env:SystemRoot 'cursors'
+            $map = [ordered]@{ AppStarting = 'aero_working.ani'; Arrow = 'aero_arrow.cur'; Hand = 'aero_link.cur'; Help = 'aero_helpsel.cur'; No = 'aero_unavail.cur'; NWPen = 'aero_pen.cur'; SizeAll = 'aero_move.cur'; SizeNESW = 'aero_nesw.cur'; SizeNS = 'aero_ns.cur'; SizeNWSE = 'aero_nwse.cur'; SizeWE = 'aero_ew.cur'; UpArrow = 'aero_up.cur'; Wait = 'aero_busy.ani' }
+            foreach ($k in $map.Keys) { Set-ItemProperty -Path $ck -Name $k -Value (Join-Path $cd $map[$k]) -Type String }
+            Set-ItemProperty -Path $ck -Name Crosshair -Value '' -Type String
+            Set-ItemProperty -Path $ck -Name IBeam -Value '' -Type String
+            Set-ItemProperty -Path $ck -Name '(Default)' -Value 'Windows Default' -Type String
+            Set-ItemProperty -Path $ck -Name 'Scheme Source' -Value 2 -Type DWord
+            Set-ItemProperty -Path $ck -Name CursorBaseSize -Value 32 -Type DWord
+        } catch { $fails += ('bo con tro: ' + $_.Exception.Message) }
+        try {   # bo loc mau, kinh lup
+            $cf = 'HKCU:\Software\Microsoft\ColorFiltering'
+            if (Test-Path $cf) { Set-ItemProperty -Path $cf -Name Active -Value 0 -Type DWord }
+            Get-Process -Name Magnify -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+        } catch { $fails += ('bo loc mau/kinh lup: ' + $_.Exception.Message) }
+        try {   # toc do chuot, nut chuot, tuong phan cao va nap lai con tro (phai chay SAU khi da ghi registry o tren)
+            if (-not ('KV.UiReset' -as [type])) {
+                Add-Type -Namespace KV -Name UiReset -MemberDefinition @'
 [System.Runtime.InteropServices.DllImport("user32.dll", EntryPoint = "SystemParametersInfoW")] static extern bool SpiI(uint a, uint b, System.IntPtr c, uint d);
 [System.Runtime.InteropServices.DllImport("user32.dll", EntryPoint = "SystemParametersInfoW")] static extern bool SpiM(uint a, uint b, int[] c, uint d);
 [System.Runtime.InteropServices.DllImport("user32.dll", EntryPoint = "SystemParametersInfoW")] static extern bool SpiH(uint a, uint b, ref HC c, uint d);
@@ -774,25 +802,19 @@ public static void Run() {
     System.IntPtr r; SendMessageTimeout(new System.IntPtr(0xFFFF), 0x1A, System.IntPtr.Zero, "TextScaleFactor", 2, 1500, out r);
 }
 '@
-        }
-        try {
-            $ak = 'HKCU:\Software\Microsoft\Accessibility'
-            if (-not (Test-Path $ak)) { New-Item -Path $ak -Force | Out-Null }
-            Set-ItemProperty -Path $ak -Name TextScaleFactor -Value 100 -Type DWord
-            Set-ItemProperty -Path $ak -Name CursorSize -Value 1 -Type DWord
-            Set-ItemProperty -Path 'HKCU:\Control Panel\Cursors' -Name CursorBaseSize -Value 32 -Type DWord -ErrorAction SilentlyContinue
-            $cf = 'HKCU:\Software\Microsoft\ColorFiltering'
-            if (Test-Path $cf) { Set-ItemProperty -Path $cf -Name Active -Value 0 -Type DWord }
-            Get-Process -Name Magnify -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+            }
             [KV.UiReset]::Run()
+        } catch { $fails += ('chuot/tuong phan cao: ' + $_.Exception.Message) }
+        try {
             if ($msg.dpi -eq $true) {
                 Set-ItemProperty -Path 'HKCU:\Control Panel\Desktop' -Name LogPixels -Value 96 -Type DWord
                 Set-ItemProperty -Path 'HKCU:\Control Panel\Desktop' -Name Win8DpiScaling -Value 0 -Type DWord
                 $wm = 'HKCU:\Control Panel\Desktop\WindowMetrics'
                 if (Test-Path $wm) { Set-ItemProperty -Path $wm -Name AppliedDPI -Value 96 -Type DWord }
             }
-            Log ('ui reset: da dat lai chuot, co chu, bo loc mau, kinh lup' + $(if ($msg.dpi -eq $true) { ', ti le man hinh 100% (co hieu luc sau khi dang xuat)' } else { '' }))
-        } catch { Log ('ui reset: ' + $_.Exception.Message) }
+        } catch { $fails += ('ti le man hinh: ' + $_.Exception.Message) }
+        if ($fails.Count -gt 0) { Log ('ui reset: LOI ' + ($fails -join ' | ')) }
+        else { Log ('ui reset: da dat lai chuot, mau con tro, co chu, bo loc mau, kinh lup' + $(if ($msg.dpi -eq $true) { ', ti le man hinh 100% (co hieu luc sau khi dang xuat)' } else { '' })) }
     }
     # Cho phan mem (vi du UniKey) chay khong hoi UAC: dat lop tuong thich RUNASINVOKER cho tung nguoi dung (HKCU, khong can quyen quan tri). on=false thi go lai.
     $UacFile = Join-Path $WallDir 'uacfix.json'
