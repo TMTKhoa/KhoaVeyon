@@ -27,6 +27,25 @@ function setMode(m) {
 async function loadHome() {
   S.simple = await api('/api/simple', undefined, {quiet: true});
   S.repair = await api('/api/repair_state', undefined, {quiet: true});
+  S.exam = await api('/api/exam', undefined, {quiet: true});
+}
+
+// Chế độ thi đang bật: hiện nút kết thúc ngay ở trang rút gọn (trang Chế độ thi bị ẩn trong chế độ này)
+function examBannerSimple() {
+  const x = S.exam; if (!x || !x.active) return '';
+  return `<section class="card" style="border:2px solid #f59e0b;display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+    <div style="flex:1;min-width:220px"><b>🔒 Đang trong giờ thi</b>${x.cls ? ' · lớp ' + esc(x.cls) : ''} <span class="muted">(${x.hosts.length} máy)</span></div>
+    <button class="btn danger" data-xa="examend" ${x.busy ? 'disabled' : ''}>⏹ KẾT THÚC THI, mở lại cho cả lớp</button></section>`;
+}
+
+// Chờ tới khi chế độ thi không còn chạy bước nào (tối đa ~3 phút)
+async function waitExamIdle() {
+  for (let i = 0; i < 90; i++) {
+    const x = await api('/api/exam', undefined, {quiet: true});
+    if (!x.busy) return true;
+    await new Promise(r => setTimeout(r, 2000));
+  }
+  return false;
 }
 
 const STEP_ICON = {wait: '○', run: '⏳', ok: '✅', warn: '⚠️', bad: '❌'};
@@ -37,7 +56,7 @@ function viewHome() {
   const steps = (r.steps || []).map(x => `<li class="rp-${x.state}"><span class="rpi">${x.state === 'run' ? '<i class="spin"></i>' : STEP_ICON[x.state] || '○'}</span><div><b>${esc(x.label)}</b>${x.detail ? `<div class="muted">${esc(x.detail)}</div>` : ''}</div></li>`).join('');
   const rep = (r.report || []).filter(x => !x.ok).map(x => `<li><b>${esc(x.host === 'Máy giáo viên' || typeof hn !== 'function' ? x.host : hn(x.host))}</b><ul>${x.issues.map(i => `<li>${esc(i)}</li>`).join('')}</ul></li>`).join('');
   const chips = S.hosts.slice(0, 60).map(h => `<span class="chip2">${hnLabelSafe(h)}</span>`).join('');
-  return `<div class="stack simplehome">
+  return `<div class="stack simplehome">${examBannerSimple()}
     <section class="card lockhero ${locked ? 'is-locked' : 'is-open'}">
       <div class="lh-state">
         <div class="lh-ic">${busy ? '<i class="slowring"></i>' : locked ? '🔒' : '🔓'}</div>
@@ -86,6 +105,16 @@ async function refreshHostsFromServer() {
 
 async function homeLock(on) {
   if (!S.hosts.length) { toast('Chưa có máy nào. Thêm máy hoặc bấm “Quét mạng tìm máy”.', 'warn'); return; }
+  if (!on) {
+    const ex = await api('/api/exam', undefined, {quiet: true});
+    if (ex.active) {   // đang thi: mở khóa lớp thì kết thúc thi luôn, không để trạng thái thi còn bật
+      const ok = await modal({title: 'Đang trong giờ thi. Mở khóa và kết thúc thi?', ok: 'Kết thúc thi và mở khóa', danger: true,
+        html: 'Chế độ thi sẽ tắt: gỡ các hạn chế đã bật cho thi (USB, in, sao chép-dán, nhãn chỗ ngồi, trang được phép, AI), và thu file bài làm nếu đã chọn.'});
+      if (!ok) return;
+      try { await api('/api/exam_end', {}); openLog(); await waitExamIdle(); }
+      catch (e) { toast(e.message, 'err'); return; }
+    }
+  }
   const o = Object.assign({apps: true, web: true, desk: true}, S.simple.opts || {});
   if (on && !(o.apps || o.web || o.desk)) { toast('Hãy tick ít nhất một mục cần khóa.', 'warn'); return; }
   if (on) {

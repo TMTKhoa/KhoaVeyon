@@ -41,13 +41,15 @@ EXAM_DEFAULT_STEPS = {'shot': True, 'blockai': True, 'allowpage': True, 'webonly
                       'watch': True, 'announce': True, 'kq': False, 'verify': True, 'collect': False}
 EXAM_VERIFY_DELAY = 6      # giây đợi cho các hạn chế kịp có hiệu lực (kiosk, chính sách) rồi mới kiểm tra
 EXAM_COLLECT_MARGIN = 300  # thu cả file sửa sớm hơn giờ bấm bắt đầu thi chừng này giây
+EXAM_RETRY_EVERY = 60      # giây giữa hai lần thử gỡ cho máy đang kẹt (máy vừa bật lại)
 EXAM = {'active': False, 'since': 0.0, 'end_at': 0.0, 'cls': '', 'hosts': [], 'steps': dict(EXAM_DEFAULT_STEPS), 'busy': '', 'stop_watch': True,
-        'last': '', 'collect_paths': list(DEFAULT_COLLECT_PATHS), 'collected': '', 'kq_url': ''}
+        'last': '', 'collect_paths': list(DEFAULT_COLLECT_PATHS), 'collected': '', 'kq_url': '',
+        'pending': []}   # máy tắt lúc kết thúc thi, chờ bật lại rồi gỡ: [{hosts, steps, cls, stop_watch, paths, since}]
 
 
 def exam_save():
     with EXAM_LOCK:
-        snap = {k: EXAM[k] for k in ('active', 'since', 'end_at', 'cls', 'hosts', 'steps', 'stop_watch', 'last', 'collect_paths', 'collected', 'kq_url')}
+        snap = {k: EXAM[k] for k in ('active', 'since', 'end_at', 'cls', 'hosts', 'steps', 'stop_watch', 'last', 'collect_paths', 'collected', 'kq_url', 'pending')}
     try:
         with open(EXAM_FILE, 'w', encoding='utf-8') as f:
             json.dump(snap, f, ensure_ascii=False)
@@ -66,6 +68,8 @@ def exam_load():
             for k in ('active', 'since', 'end_at', 'cls', 'hosts', 'stop_watch', 'last', 'collect_paths', 'collected', 'kq_url'):
                 if k in d:
                     EXAM[k] = d[k]
+            if isinstance(d.get('pending'), list):
+                EXAM['pending'] = [r for r in d['pending'] if isinstance(r, dict) and r.get('hosts')]
             if isinstance(d.get('steps'), dict):
                 EXAM['steps'] = {k: bool(d['steps'].get(k, v)) for k, v in EXAM_DEFAULT_STEPS.items()}
 
@@ -131,40 +135,103 @@ def job_exam_start(hosts, steps, cls, kq_url=''):
         exam_save()
 
 
+def _exam_undo(on, steps, cls, stop_watch, paths=None, since=0.0):
+    """Gỡ các hạn chế của chế độ thi trên những máy đang bật (on)."""
+    if steps.get('collect') and paths:
+        dest = job_exam_collect(on, paths, max(0.0, since - EXAM_COLLECT_MARGIN))
+        with EXAM_LOCK:
+            EXAM['collected'] = dest
+    if steps.get('announce'):
+        job_announce(cls or '', [], 3, False, True)
+    if steps.get('watch') and stop_watch:
+        job_watch('stop', on)
+    if steps.get('allowpage'):
+        job_action('allowall', on)
+    if steps.get('webonly'):
+        job_action('weboff', on)
+    if steps.get('lockdown'):
+        job_action('unlock', on)
+    if steps.get('blockai'):
+        job_action('allowai', on)
+    locks = [w for w in ('usb', 'print', 'clip') if steps.get(w)]
+    if locks:
+        job_exam_lock('off', locks, on)
+
+
+def _pending_add(off, steps, cls, stop_watch, paths, since):
+    """Ghi lại các máy đang tắt để gỡ khi chúng bật lại (lưu vào exam.json, qua lần khởi động lại của máy giáo viên)."""
+    with EXAM_LOCK:
+        EXAM['pending'].append({'hosts': list(off), 'steps': dict(steps), 'cls': cls or '', 'stop_watch': bool(stop_watch),
+                                'paths': list(paths or []), 'since': float(since or 0.0)})
+
+
+def exam_pending_hosts():
+    with EXAM_LOCK:
+        return sorted({h for r in EXAM['pending'] for h in r['hosts']})
+
+
 def job_exam_end(hosts, steps, cls, stop_watch, paths=None, since=0.0):
     with EXAM_LOCK:
         EXAM['busy'] = 'end'
     try:
         log('=== TẮT CHẾ ĐỘ THI (%d máy) ===' % len(hosts), 'head')
         on = _online(hosts, 'tắt')
+        off = [h for h in hosts if h not in on]
+        if off:
+            _pending_add(off, steps, cls, stop_watch, paths, since)
+            log('Chế độ thi: %d máy tắt sẽ được tự gỡ khi bật lại (hoặc bấm “Thử gỡ lại” ở trang Chế độ thi).' % len(off), 'warn')
         if not on:
-            log('Chế độ thi: không có máy nào đang bật. Chế độ đã được tắt trên máy giáo viên; máy tắt sẽ còn bị hạn chế đến khi bấm mở khóa thủ công '
-                '(khóa USB và chặn in còn nguyên sau khi khởi động lại: dùng nút “Gỡ khóa USB / in / sao chép-dán” ở trang Chế độ thi khi máy bật).', 'warn')
+            log('Chế độ thi: không có máy nào đang bật, chế độ đã tắt trên máy giáo viên.', 'warn')
             return
-        if steps.get('collect') and paths:
-            dest = job_exam_collect(on, paths, max(0.0, since - EXAM_COLLECT_MARGIN))
-            with EXAM_LOCK:
-                EXAM['collected'] = dest
-        if steps.get('announce'):
-            job_announce(cls or '', [], 3, False, True)
-        if steps.get('watch') and stop_watch:
-            job_watch('stop', on)
-        if steps.get('allowpage'):
-            job_action('allowall', on)
-        if steps.get('webonly'):
-            job_action('weboff', on)
-        if steps.get('lockdown'):
-            job_action('unlock', on)
-        if steps.get('blockai'):
-            job_action('allowai', on)
-        locks = [w for w in ('usb', 'print', 'clip') if steps.get(w)]
-        if locks:
-            job_exam_lock('off', locks, on)
+        _exam_undo(on, steps, cls, stop_watch, paths, since)
         log('=== xong tắt chế độ thi ===', 'head')
     finally:
         with EXAM_LOCK:
             EXAM['busy'] = ''
         exam_save()
+
+
+def exam_retry_pending(manual=False):
+    """Gỡ hạn chế cho các máy đang chờ, chỉ những máy đã bật lại. Trả về số máy đã gỡ."""
+    with EXAM_LOCK:
+        if EXAM['busy'] or EXAM['active'] or not EXAM['pending']:
+            return 0
+        EXAM['busy'] = 'retry'
+        recs = [dict(r, hosts=list(r['hosts'])) for r in EXAM['pending']]
+    done = 0
+    try:
+        for r in recs:
+            up = [h for h in r['hosts'] if tcp_open(*split_host_port(h), 1.5)]
+            if not up:
+                continue
+            log('=== GỠ CHẾ ĐỘ THI CHO %d MÁY VỪA BẬT LẠI ===' % len(up), 'head')
+            _exam_undo(up, r['steps'], r['cls'], r['stop_watch'], r['paths'], r['since'])
+            done += len(up)
+            with EXAM_LOCK:
+                for cur in EXAM['pending']:
+                    if cur.get('since') == r['since'] and cur.get('hosts') == r['hosts']:
+                        cur['hosts'] = [h for h in cur['hosts'] if h not in up]
+                EXAM['pending'] = [c for c in EXAM['pending'] if c['hosts']]
+            exam_save()
+    finally:
+        with EXAM_LOCK:
+            EXAM['busy'] = ''
+        exam_save()
+    if manual and not done:
+        log('Chế độ thi: chưa có máy nào đang chờ gỡ bật lên.', 'warn')
+    return done
+
+
+def api_exam_retry(_b=None):
+    with EXAM_LOCK:
+        if EXAM['busy']:
+            raise ApiError('Đang chạy bước khác, hãy đợi xong')
+        if EXAM['active']:
+            raise ApiError('Chế độ thi đang bật')
+        if not EXAM['pending']:
+            raise ApiError('Không có máy nào đang chờ gỡ')
+    start_job(exam_retry_pending, True)
+    return {'ok': True}
 
 
 def exam_view():
@@ -173,6 +240,7 @@ def exam_view():
     with SCHOOL_LOCK:
         d['classes'] = sorted(SCHOOL['classes'])
     d['all_steps'] = [{'key': k, 'label': l} for k, l in EXAM_STEPS]
+    d['pending_hosts'] = exam_pending_hosts()
     d['now'] = time.time()
     return d
 
@@ -195,6 +263,9 @@ def api_exam_start(b):
             raise ApiError('Đang chạy bước khác, hãy đợi xong')
         if EXAM['active']:
             raise ApiError('Chế độ thi đang bật')
+        stuck = sorted(set(hosts) & {h for r in EXAM['pending'] for h in r['hosts']})
+        if stuck:
+            raise ApiError('Còn %d máy chưa gỡ chế độ thi lần trước (%s). Hãy bấm “Thử gỡ lại” hoặc bật máy đó lên trước' % (len(stuck), ', '.join(stuck)))
         steps = _clean_steps(b.get('steps'))
         cls = ''
         if b.get('cls'):
@@ -236,7 +307,8 @@ def api_exam_end(_b=None):
 
 
 def exam_loop():
-    """Chạy nền: hết giờ đặt trước thì tự tắt chế độ thi."""
+    """Chạy nền: hết giờ đặt trước thì tự tắt chế độ thi; máy kẹt từ lần tắt trước thì tự gỡ khi bật lại."""
+    last_retry = 0.0
     while True:
         time.sleep(15)
         try:
@@ -245,5 +317,8 @@ def exam_loop():
             if due:
                 log('Chế độ thi: hết giờ, tự tắt', 'head')
                 api_exam_end()
+            elif time.time() - last_retry >= EXAM_RETRY_EVERY:
+                last_retry = time.time()
+                exam_retry_pending()
         except Exception as e:  # noqa
             log('Lỗi chế độ thi: %s' % e, 'err')

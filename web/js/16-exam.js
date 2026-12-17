@@ -18,13 +18,21 @@ function examExtraRow() {
       ${x.collected ? `<span class="muted">Lần thu gần nhất: ${esc(x.collected)}</span>` : ''}</div>`;
 }
 
+function examPendingBox() {
+  const x = S.exam, ph = (x && x.pending_hosts) || [];
+  if (!ph.length) return '';
+  return `<div class="note warn" style="margin:0 0 12px"><b>${ph.length} máy còn kẹt hạn chế từ lần thi trước</b> (khóa USB, in, sao chép-dán, nhãn chỗ ngồi): ${esc(ph.join(', '))}.
+    Sẽ tự gỡ khi các máy này bật lại. Có thể bấm gỡ ngay nếu máy đã bật.
+    <div class="row" style="margin-top:8px"><button class="btn" data-xa="examretry">↻ Thử gỡ lại các máy đang kẹt</button></div></div>`;
+}
+
 function viewExam() {
   const x = S.exam; if (!x) return '<div class="empty">Đang tải...</div>';
   const d = S.examDraft;
   const lab = k => (x.all_steps.find(s => s.key === k) || {label: k}).label;
   if (x.active) {
     const steps = x.all_steps.filter(s => x.steps[s.key]).map(s => `<li>${esc(s.label)}</li>`).join('');
-    return `<div class="stack"><section class="card" style="border:2px solid #f59e0b">
+    return `<div class="stack">${examPendingBox()}<section class="card" style="border:2px solid #f59e0b">
       <h3>🔒 Đang trong giờ thi${x.cls ? ' · lớp ' + esc(x.cls) : ''} <span class="badge">${x.hosts.length} máy</span></h3>
       <div style="font-size:18px;margin:8px 0" id="examClock">${examClock()}</div>
       <p class="sub" style="margin-bottom:6px">Đã áp dụng:</p><ul style="margin:0 0 14px 20px">${steps || '<li class="muted">(không có bước nào)</li>'}</ul>
@@ -36,7 +44,7 @@ function viewExam() {
     </section></div>`;
   }
   const chk = s => `<label class="switch"><input type="checkbox" data-xe="step" data-k="${esc(s.key)}" ${d.steps[s.key] ? 'checked' : ''}><span class="tr"></span><span>${esc(s.label)}</span></label>`;
-  return `<div class="stack"><section class="card">
+  return `<div class="stack">${examPendingBox()}<section class="card">
     <h3>Chế độ thi <span class="badge">${targets().hosts.length} máy</span></h3>
     <p class="sub">Một nút bật hết các bước cần cho giờ kiểm tra, hết giờ một nút để mở lại. Máy áp dụng: ${targets().all ? 'tất cả máy trong danh sách' : 'các máy đã tick ở Điều khiển lớp'}.</p>
     <div class="formgrid"><div><label class="field">Lớp đang thi (để hiện nhãn chỗ ngồi)</label>
@@ -70,7 +78,7 @@ document.addEventListener('change', e => {
 
 document.addEventListener('click', async e => {
   const el = e.target.closest('[data-xa]'); if (!el) return;
-  const a = el.dataset.xa; if (!['examstart', 'examend', 'examcollect', 'examrelease', 'examfiles'].includes(a)) return;
+  const a = el.dataset.xa; if (!['examstart', 'examend', 'examcollect', 'examrelease', 'examfiles', 'examretry'].includes(a)) return;
   e.preventDefault();
   try {
     if (a === 'examstart') {
@@ -83,6 +91,9 @@ document.addEventListener('click', async e => {
       if (!ok) return;
       await api('/api/exam_start', {hosts: hs, steps: d.steps, cls: d.cls, minutes: d.minutes, stop_watch: d.stop_watch, collect_paths: d.collect_paths, kq_url: d.kq_url || ''});
       openLog(); toast('Đang bật chế độ thi...', 'ok');
+    } else if (a === 'examretry') {
+      await api('/api/exam_retry', {});
+      openLog(); toast('Đang thử gỡ các máy còn kẹt...', 'ok');
     } else if (a === 'examfiles') {
       await api('/api/open', {what: 'examfiles'});
     } else if (a === 'examcollect') {
@@ -104,6 +115,7 @@ document.addEventListener('click', async e => {
       openLog(); toast('Đang tắt chế độ thi...', 'ok');
     }
     await examReload();
+    if (S.page === 'home' && typeof loadHome === 'function') { await loadHome(); render(); }
   } catch (err) { toast(err.message, 'err'); }
 });
 
