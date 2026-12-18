@@ -12,7 +12,7 @@ Chương trình chạy trên **máy giáo viên (máy chủ Veyon)**, giao diệ
 
 **Tác giả:** Trần Mạc Tư Khoa
 
-**Phiên bản hiện tại: 6.12.1** (xem [kv/paths.py](kv/paths.py), biến `VERSION`, là nguồn số bản chính thức)
+**Phiên bản hiện tại: 6.12.2** (xem [kv/paths.py](kv/paths.py), biến `VERSION`, là nguồn số bản chính thức)
 
 ## Thiết lập ban đầu (tự động)
 
@@ -714,3 +714,7 @@ Tối ưu nhỏ, không đổi hành vi: bảng Trạng thái máy dò cổng Ve
 
 ## 6.12.1
 - Hình nền máy học sinh khớp với thiết kế: ngoài giờ học vẫn hiện dòng “Lớp …” và thẻ tên + số máy khi trường chỉ có một lớp đã xếp chỗ; có nhiều lớp mà chưa chọn lớp thì cảnh báo trước khi gửi (bản xem trước dùng dữ liệu mẫu “Lớp 10A1, Nguyễn Văn A, Máy số 12”).
+
+## 6.12.2
+- Ra chơi / hết giờ không còn tự trả hình nền cũ: “Tự đổi theo tiết” và hình nền theo chế độ lớp giữ nguyên hình nền khi không có tiết mới (tiết sau vẽ lại đúng lớp). Chỉ nút “Trả hình nền cũ” mới trả lại.
+- Khóa Desktop ẩn thêm icon Control Panel (mã shell {21EC2020-…}) mà một số bản Windows dùng thay mã cũ.

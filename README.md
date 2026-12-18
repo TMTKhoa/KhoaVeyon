@@ -13,7 +13,7 @@
 
 **Author:** Trần Mạc Tư Khoa
 
-**Current version: 6.12.1** (see [kv/paths.py](kv/paths.py), the `VERSION` variable, which is the source of truth)
+**Current version: 6.12.2** (see [kv/paths.py](kv/paths.py), the `VERSION` variable, which is the source of truth)
 
 ## Features
 

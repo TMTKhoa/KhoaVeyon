@@ -303,11 +303,7 @@ def transition_extras(old, new, hosts, mode_wall):
     if follow and not mode_wall:
         if new:
             start_job(job_wall_apply, hosts, follow, new)
-        else:
-            start_job(job_wall_restore, hosts)
-            with SCHOOL_LOCK:
-                SCHOOL['wall_follow'] = None
-            school_save()
+        # ra chơi / hết giờ (new rỗng): giữ nguyên hình nền và vẫn theo tiết để tiết sau vẽ lại đúng lớp; chỉ nút “Trả hình nền cũ” mới trả lại
     if not hand_on or not act_on or not bar_on:   # máy bật sau khi giáo viên tắt nút giơ tay / báo cửa sổ / thanh hỗ trợ vẫn nhận lại cài đặt
         start_job(send_message, hosts, {'type': 'config', 'hand': hand_on, 'act': act_on, 'bar': bar_on})
 

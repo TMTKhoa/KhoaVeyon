@@ -2418,7 +2418,7 @@ function Move-Stray($dir) {   # moi thu nam tren Desktop cua hoc sinh (tru deskt
 # (nen khong Set as background / Personalize / View > Auto arrange duoc), an cac icon he thong (This PC, Recycle Bin...) vi giao vien khong dat chung.
 $polx = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Policies'
 $hideKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\HideDesktopIcons'
-$hideGuids = @('{20D04FE0-3AEA-1069-A2D8-08002B30309D}', '{645FF040-5081-101B-9F08-00AA002F954E}', '{59031a47-3f72-44a7-89c5-5595fe6b30ee}', '{F02C1A0D-BE21-4350-88B0-7367FC96EF3C}', '{5399E694-6CE5-4D6D-8DCE-D0E2E5A5E5E4}')
+$hideGuids = @('{20D04FE0-3AEA-1069-A2D8-08002B30309D}', '{645FF040-5081-101B-9F08-00AA002F954E}', '{59031a47-3f72-44a7-89c5-5595fe6b30ee}', '{F02C1A0D-BE21-4350-88B0-7367FC96EF3C}', '{5399E694-6CE5-4D6D-8DCE-D0E2E5A5E5E4}', '{21EC2020-3AEA-1069-A2DD-08002B30309D}')
 function Apply-Pol {
     Set-Reg "$polx\ActiveDesktop" 'NoChangingWallPaper' 1 'DWord'
     Set-Reg "$polx\Explorer" 'NoThemesTab' 1 'DWord'
@@ -2592,7 +2592,7 @@ Clear-Pol
             Remove-Item -Path "$pl\Explorer\RestrictCpl" -Recurse -ErrorAction SilentlyContinue
             if ((Get-ItemProperty -Path "$pl\Explorer" -Name RestrictRun -ErrorAction SilentlyContinue).RestrictRun -ne 1) { Remove-ItemProperty -Path "$pl\Explorer" -Name NoControlPanel -ErrorAction SilentlyContinue }
             foreach ($pn in @('NewStartPanel', 'ClassicStartMenu')) {
-                foreach ($g in @('{20D04FE0-3AEA-1069-A2D8-08002B30309D}', '{645FF040-5081-101B-9F08-00AA002F954E}', '{59031a47-3f72-44a7-89c5-5595fe6b30ee}', '{F02C1A0D-BE21-4350-88B0-7367FC96EF3C}', '{5399E694-6CE5-4D6D-8DCE-D0E2E5A5E5E4}')) {
+                foreach ($g in @('{20D04FE0-3AEA-1069-A2D8-08002B30309D}', '{645FF040-5081-101B-9F08-00AA002F954E}', '{59031a47-3f72-44a7-89c5-5595fe6b30ee}', '{F02C1A0D-BE21-4350-88B0-7367FC96EF3C}', '{5399E694-6CE5-4D6D-8DCE-D0E2E5A5E5E4}', '{21EC2020-3AEA-1069-A2DD-08002B30309D}')) {
                     Remove-ItemProperty -Path "$hive\Software\Microsoft\Windows\CurrentVersion\Explorer\HideDesktopIcons\$pn" -Name $g -ErrorAction SilentlyContinue
                 }
             }

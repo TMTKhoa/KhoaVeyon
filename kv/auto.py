@@ -181,7 +181,7 @@ def auto_transition(old, new):
         keys += mode_steps(nm, 'start')
     from .engage import job_wall_apply, job_wall_restore, wall_for_mode
     wall_new = wall_for_mode(nm) if (new and nm) else None   # hình nền có tên em ngồi nên đổi lớp là vẽ lại, dù cùng chế độ
-    wall_back = bool(old and om and wall_for_mode(om) and not wall_new)
+    wall_back = bool(new and old and om and wall_for_mode(om) and not wall_new)   # ra chơi (không có tiết mới) thì giữ hình nền, chỉ trả khi sang tiết dùng chế độ không có hình nền
     if not keys and not wall_new and not wall_back:
         return
     hosts = auto_hosts()

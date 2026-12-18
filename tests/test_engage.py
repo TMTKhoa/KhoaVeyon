@@ -91,8 +91,9 @@ class AutoHookTest(unittest.TestCase):
             self.assertEqual(sj.call_args[0][0].__name__, 'job_wall_apply')
             sj.reset_mock(); auto.auto_transition('2', '3')      # sang chế độ không có hình nền: trả lại
             self.assertEqual(sj.call_args[0][0].__name__, 'job_wall_restore')
-            sj.reset_mock(); auto.auto_transition('2', '')       # hết tiết
-            self.assertEqual(sj.call_args[0][0].__name__, 'job_wall_restore')
+            sj.reset_mock(); auto.auto_transition('2', '')       # hết tiết / ra chơi: giữ hình nền, không trả lại
+            for c in sj.call_args_list:
+                self.assertNotEqual(c[0][0].__name__, 'job_wall_restore')
 
 
 class SeatNameTest(unittest.TestCase):
@@ -138,8 +139,10 @@ class ExtrasTest(unittest.TestCase):
             engage.transition_extras('1', '2', ['h'], False)
             names = [c[0][0].__name__ if hasattr(c[0][0], '__name__') else '' for c in sj.call_args_list]
             self.assertIn('job_wall_apply', names)
-            sj.reset_mock(); engage.transition_extras('2', '', ['h'], False)
-            self.assertIsNone(engage.SCHOOL['wall_follow'])
+            sj.reset_mock(); engage.transition_extras('2', '', ['h'], False)   # ra chơi: giữ hình nền, vẫn theo tiết
+            for c in sj.call_args_list:
+                self.assertNotEqual(getattr(c[0][0], '__name__', ''), 'job_wall_restore')
+            self.assertIsNotNone(engage.SCHOOL['wall_follow'])
 
 
 class MonitorTest(unittest.TestCase):
