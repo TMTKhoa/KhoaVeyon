@@ -297,6 +297,9 @@ function D_syncWall() { if (S.desk) S.desk.wall = S.wspec.bg || ''; }
 async function deskPushNow(lock) {
   if (!S.hosts.length) { toast('Chưa có máy học sinh nào.', 'warn'); return; }
   const spec = wallRead(); S.wfollow = !!($('#wFollow') || {}).checked;
+  const cls = ($('#wCls') || {}).value || '';
+  const nCls = ((S.school || {}).classes || []).length;
+  if (spec.seat && !cls && nCls > 1 && !(S.school || {}).current) { toast('Chọn lớp ở ô “Lấy tên theo sơ đồ lớp” để máy học sinh hiện đúng dòng lớp và tên em ngồi máy (hiện không có tiết nào đang diễn ra).', 'warn'); return; }
   D_syncWall();
   await deskSave();
   await api('/api/desk_apply', {hosts: S.hosts, lock, spec, cls: ($('#wCls') || {}).value || ''}); openLog();

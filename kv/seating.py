@@ -81,6 +81,13 @@ def school_seat_no(host, lay):
     return 0
 
 
+def only_seated_class():
+    """Tên lớp nếu đúng MỘT lớp đã có sơ đồ chỗ ngồi, ngược lại ''."""
+    with SCHOOL_LOCK:
+        names = [c for c, lay in SCHOOL['layouts'].items() if lay]
+    return names[0] if len(names) == 1 else ''
+
+
 def school_student_for(host, cls):
     """(tên học sinh, số máy) ngồi ở máy `host` trong lớp `cls`; rỗng nếu chưa xếp chỗ."""
     if not cls:

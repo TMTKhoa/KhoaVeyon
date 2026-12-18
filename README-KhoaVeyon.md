@@ -12,7 +12,7 @@ Chương trình chạy trên **máy giáo viên (máy chủ Veyon)**, giao diệ
 
 **Tác giả:** Trần Mạc Tư Khoa
 
-**Phiên bản hiện tại: 6.12.0** (xem [kv/paths.py](kv/paths.py), biến `VERSION`, là nguồn số bản chính thức)
+**Phiên bản hiện tại: 6.12.1** (xem [kv/paths.py](kv/paths.py), biến `VERSION`, là nguồn số bản chính thức)
 
 ## Thiết lập ban đầu (tự động)
 
@@ -711,3 +711,6 @@ Tối ưu nhỏ, không đổi hành vi: bảng Trạng thái máy dò cổng Ve
 - Gỡ từ xa ở trang Tự động: mở khóa các hạn chế theo tài khoản trong phiên học sinh trước, chạy tách nền, không báo thành công giả với máy đang tắt, máy đã gỡ bị loại khỏi cập nhật và lịch tự động (bấm “Cài lại dịch vụ” để đưa trở lại).
 - Công tắc khẩn cấp trên máy học sinh: `C:\cmd\Emergency-Uninstall.bat soft|hard|resume`, hỏi mã cứu hộ riêng từng máy và từng chế độ (HMAC khóa Agent, có hiệu lực trong ngày, sai 5 lần thì dừng). Giáo viên lấy mã ở nút “Mã cứu hộ”. `soft` tắt hạn chế và dừng Agent, `hard` gỡ hẳn. Chưa thử trên Windows thật.
 - Sửa test: tiến trình con của test dùng UTF-8 (14 test fail do bảng mã cp1252 trên Windows).
+
+## 6.12.1
+- Hình nền máy học sinh khớp với thiết kế: ngoài giờ học vẫn hiện dòng “Lớp …” và thẻ tên + số máy khi trường chỉ có một lớp đã xếp chỗ; có nhiều lớp mà chưa chọn lớp thì cảnh báo trước khi gửi (bản xem trước dùng dữ liệu mẫu “Lớp 10A1, Nguyễn Văn A, Máy số 12”).

@@ -18,7 +18,7 @@ from .paths import CONFIG_PATH
 from .remote import rfs_read, rfs_remove, rfs_write
 from .runtime import ApiError, CFG, CFG_LOCK, clean_hosts, log, pool_run, split_host_port, start_job
 from .school import _cls_norm, SCHOOL, school_now
-from .seating import school_student_for
+from .seating import only_seated_class, school_student_for
 
 STUDENT_ROOT = 'C:\\ProgramData\\KhoaVeyon'
 INBOX = STUDENT_ROOT + '\\inbox'
@@ -63,6 +63,8 @@ def who(host, cls=''):
         cls = cls or (school_now().get('current') or {}).get('cls', '')
     except Exception:  # noqa
         cls = ''
+    if not cls:
+        cls = only_seated_class()   # ngoài giờ học vẫn lấy tên theo sơ đồ nếu trường chỉ có một lớp đã xếp chỗ
     name, no = school_student_for(host, cls) if cls else ('', 0)
     return name, cls, no
 
