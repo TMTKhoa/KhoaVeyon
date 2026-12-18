@@ -62,6 +62,9 @@ function viewAuto() {
       <div style="display:flex;flex-direction:column;gap:10px;margin:10px 0">${(S.logonModes || []).map(m => `<label class="switch"><input type="checkbox" data-xc="lpmode" data-id="${esc(m.id)}" ${S.lpSel.includes(m.id) ? 'checked' : ''}><span class="tr"></span><span>${esc(m.label)}</span></label>`).join('')}</div>
       <div class="row"><button class="btn" data-xa="lpinstall">Cài lên máy đang chọn</button><button class="btn ghost" data-xa="lpcheck">Kiểm tra</button><button class="btn ghost" data-xa="lpremove">Gỡ</button></div>
       <p class="hint" style="margin-bottom:0">Chặn mở app ngoài danh sách dùng danh sách KeepAppList.xlsx có sẵn trên máy học sinh. Lưu ý: nút Mở khóa giữa buổi chỉ có tác dụng đến lần đăng nhập kế tiếp, vì lúc đó chính sách này áp lại. Muốn bỏ hẳn thì bấm Gỡ.</p></section>
+    <section class="card"><h3>Gỡ KhoaVeyon khỏi máy học sinh</h3>
+      <p class="sub">Gỡ hạn chế, dịch vụ, tác vụ, quy tắc tường lửa và tệp KhoaVeyon trên các máy đang chọn. Veyon không bị gỡ. Công tắc khẩn cấp: trên máy học sinh chạy C:\\cmd\\Emergency-Uninstall.bat soft|hard rồi nhập mã cứu hộ (riêng từng máy, có hiệu lực trong ngày). Gỡ xong, máy giáo viên không còn điều khiển được các máy đó; muốn dùng lại phải chạy bộ cài trên máy học sinh.</p>
+      <div class="row"><button class="btn danger" data-xa="uninstall">Gỡ khỏi máy đang chọn</button><button class="btn ghost" data-xa="rescuecode">Mã cứu hộ (công tắc khẩn cấp)</button><button class="btn ghost" data-xa="uninstallpurge">Gỡ và xóa cả nhật ký, ảnh bằng chứng</button></div></section>
     <section class="card"><h3>Hôm nay</h3><table class="tbl"><tbody>${today}</tbody></table></section>
     <div class="row"><button class="btn primary" data-xa="autosave" ${S.autoDirty ? '' : 'disabled'}>Lưu cài đặt tự động</button>${S.autoDirty ? '<span class="muted">Có thay đổi chưa lưu</span>' : ''}</div>
   </div>`;
@@ -94,6 +97,19 @@ document.addEventListener('click', async e => {
       const hs = await resolveTargets(); if (!hs) return;
       if (step !== 'check') { const ok = await modal({title: (step === 'install' ? 'Cài' : 'Gỡ') + ' chính sách đăng nhập trên ' + hs.length + ' máy?', ok: step === 'install' ? 'Cài' : 'Gỡ', html: step === 'install' ? 'Từ nay mỗi lần học sinh đăng nhập, máy tự áp các hạn chế đã chọn.' : 'Máy sẽ không tự áp hạn chế khi đăng nhập nữa. Hạn chế đang bật giữ nguyên đến khi bạn mở khóa.'}); if (!ok) return; }
       await api('/api/logon_policy', {step, hosts: hs, modes: S.lpSel});
+      openLog(); L.pending++; updBusy(); pollSoon(); setTimeout(() => { L.pending = Math.max(0, L.pending - 1); updBusy(); }, 4000);
+    }
+    else if (a === 'rescuecode') {
+      const hs = await resolveTargets(); if (!hs) return;
+      const r = await api('/api/rescue_code', {hosts: hs});
+      const rows = r.rows.map(x => x.error ? `<tr><td>${esc(x.host)}</td><td colspan="2" class="muted">${esc(x.error)}</td></tr>` : `<tr><td>${esc(x.name)}</td><td><b>${esc(x.soft)}</b></td><td><b>${esc(x.hard)}</b></td></tr>`).join('');
+      await modal({title: 'Mã cứu hộ ngày ' + r.day, ok: 'Đóng', html: '<p>Trên máy học sinh chạy <code>C:\\cmd\\Emergency-Uninstall.bat soft</code> (tắt hạn chế, dừng Agent) hoặc <code>hard</code> (gỡ hẳn), rồi nhập mã. Mã chỉ dùng cho đúng máy và đúng chế độ.</p><table class="tbl"><thead><tr><th>Máy</th><th>soft</th><th>hard</th></tr></thead><tbody>' + rows + '</tbody></table>'});
+    }
+    else if (a === 'uninstall' || a === 'uninstallpurge') {
+      const purge = a === 'uninstallpurge';
+      const hs = await resolveTargets(); if (!hs) return;
+      const ok = await modal({title: 'Gỡ KhoaVeyon khỏi ' + hs.length + ' máy?', ok: 'Gỡ', html: 'Máy sẽ hết bị hạn chế và KhoaVeyon bị gỡ hẳn, máy giáo viên không điều khiển được nữa.' + (purge ? ' <b>Nhật ký và ảnh bằng chứng trên các máy đó cũng bị xóa, không khôi phục được.</b>' : ' Nhật ký và ảnh bằng chứng được giữ lại.') + ' Máy đang tắt sẽ không được gỡ.'}); if (!ok) return;
+      await api('/api/uninstall', {hosts: hs, purge});
       openLog(); L.pending++; updBusy(); pollSoon(); setTimeout(() => { L.pending = Math.max(0, L.pending - 1); updBusy(); }, 4000);
     }
     else if (a === 'autosave') {

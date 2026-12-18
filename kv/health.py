@@ -169,5 +169,9 @@ def api_health_fix(b):
     hosts = clean_hosts(b.get('hosts'))
     if not hosts:
         raise ApiError('Chưa có máy nào để sửa')
+    if fix == 'svc':   # người dùng chủ động cài lại dịch vụ: đưa máy trở lại các việc tự động
+        from .uninstall import mark_uninstalled
+        for h in hosts:
+            mark_uninstalled(h, False)
     start_job(job_fix, fix, hosts)
     return {'ok': True}

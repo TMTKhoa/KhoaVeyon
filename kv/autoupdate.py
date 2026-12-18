@@ -11,12 +11,13 @@ import os
 from .agent import agent_online
 from .health import exam_snapshot, health_probe, job_fix_service
 from .remote import rfs_sha, rfs_write
+from .uninstall import skip_uninstalled
 from .runtime import ApiError, CFG, CFG_LOCK, clean_hosts, log, PAYLOAD_DIR, pool_run, split_host_port, start_job
 
 CHECK_EVERY = 600      # giây giữa hai lần kiểm tra bản của một máy
 RETRY_AFTER = 1800     # giây: máy đã thử cập nhật mà vẫn cũ thì chờ chừng này mới thử lại
 MAX_PER_ROUND = 4      # mỗi vòng cập nhật tối đa chừng này máy, tránh nghẽn mạng và tránh làm cả lớp khởi động lại dịch vụ cùng lúc
-EXTRA_FILES = ['KhoaVeyonStudent.ps1']   # tệp phụ trong payload đi cùng dịch vụ (trợ lý học sinh); chỉ cần chép, không cần -install
+EXTRA_FILES = ['KhoaVeyonStudent.ps1', 'Emergency-Uninstall.bat']   # tệp phụ trong payload đi cùng dịch vụ (trợ lý học sinh); chỉ cần chép, không cần -install
 _LAST_CHECK = {}
 _LAST_TRY = {}
 
@@ -55,6 +56,7 @@ def autoupdate_round(now=None):
         if not CFG.get('auto_update_students', True):
             return []
         hosts = list(CFG.get('hosts') or [])
+    hosts = skip_uninstalled(hosts)
     if exam_snapshot().get('active'):   # đang thi: không đụng vào máy học sinh
         return []
     todo = []

@@ -22,8 +22,8 @@ SKIP = shutil.ignore_patterns('data', 'runtime', 'tests', '__pycache__', '*.pyc'
 
 
 def _py(cwd, code):
-    return subprocess.run([sys.executable, '-c', code], cwd=cwd, capture_output=True, text=True, timeout=60,
-                          env=dict(os.environ, KHOAVEYON_NO_DIALOG='1'))
+    return subprocess.run([sys.executable, '-c', code], cwd=cwd, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=60,
+                          env=dict(os.environ, KHOAVEYON_NO_DIALOG='1', PYTHONIOENCODING='utf-8', PYTHONUTF8='1'))
 
 
 class Base(unittest.TestCase):

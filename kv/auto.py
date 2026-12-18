@@ -59,8 +59,9 @@ def auto_mode_for(cls):
 
 
 def auto_hosts():
+    from .uninstall import skip_uninstalled   # máy đã gỡ KhoaVeyon thì lịch tự động bỏ qua
     with CFG_LOCK:
-        return list(CFG.get('hosts') or [])
+        return skip_uninstalled(list(CFG.get('hosts') or []))
 
 
 def job_run_key(key, hosts):

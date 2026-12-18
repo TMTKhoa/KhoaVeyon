@@ -12,7 +12,7 @@ Chương trình chạy trên **máy giáo viên (máy chủ Veyon)**, giao diệ
 
 **Tác giả:** Trần Mạc Tư Khoa
 
-**Phiên bản hiện tại: 6.11.5** (xem [kv/paths.py](kv/paths.py), biến `VERSION`, là nguồn số bản chính thức)
+**Phiên bản hiện tại: 6.12.0** (xem [kv/paths.py](kv/paths.py), biến `VERSION`, là nguồn số bản chính thức)
 
 ## Thiết lập ban đầu (tự động)
 
@@ -47,7 +47,7 @@ Sau khi chép file, chương trình tự chạy `KhoaVeyonServices.bat -install`
 
 > Các mục trên **chưa được thử trên Windows/phòng máy thật**; hãy thử trên 1 máy trước (dùng nút Tự kiểm tra 1 máy). Phần C# của dịch vụ đã được biên dịch thử, cú pháp PowerShell và toàn bộ kiểm thử Python đều đạt.
 
-**Ghi nhận hoạt động khi đăng nhập là dịch vụ Windows, không còn là tác vụ Task Scheduler.** `-install` biên dịch (bằng `csc.exe` có sẵn của .NET Framework 4) và cài dịch vụ `KhoaVeyonAutoLog` (`%ProgramFiles%\KhoaVeyon\KhoaVeyonAutoLog.exe`, tự khởi động, chạy bằng SYSTEM). Mỗi khi có người đăng nhập, dịch vụ chạy `KhoaVeyonServices.bat -activitylog-start` **trong phiên và bằng quyền của người đó**, ẩn cửa sổ, giống tác vụ cũ; học sinh đã đăng nhập sẵn lúc cài cũng được bật ngay. Tác vụ `KhoaVeyonAutoLog` của bản cũ bị gỡ khi cài. Học sinh không dừng hay sửa được dịch vụ; nếu dịch vụ bị lỗi, Windows tự khởi động lại sau 1 phút. Không cài được thì `-install` trả mã 2 và Nhật ký báo lỗi. `-uninstall` gỡ dịch vụ và file exe. Chưa thử trên Windows thật.
+**Ghi nhận hoạt động khi đăng nhập là dịch vụ Windows, không còn là tác vụ Task Scheduler.** `-install` biên dịch (bằng `csc.exe` có sẵn của .NET Framework 4) và cài dịch vụ `KhoaVeyonAutoLog` (`%ProgramFiles%\KhoaVeyon\KhoaVeyonAutoLog.exe`, tự khởi động, chạy bằng SYSTEM). Mỗi khi có người đăng nhập, dịch vụ chạy `KhoaVeyonServices.bat -activitylog-start` **trong phiên và bằng quyền của người đó**, ẩn cửa sổ, giống tác vụ cũ; học sinh đã đăng nhập sẵn lúc cài cũng được bật ngay. Tác vụ `KhoaVeyonAutoLog` của bản cũ bị gỡ khi cài. Học sinh không dừng hay sửa được dịch vụ; nếu dịch vụ bị lỗi, Windows tự khởi động lại sau 1 phút. Không cài được thì `-install` trả mã 2 và Nhật ký báo lỗi. `-uninstall` gỡ sạch những gì KhoaVeyon đã cài: mọi hạn chế đang bật, dịch vụ và file exe, các tác vụ (KhoaVeyonLogon, Watch, Clip), quy tắc tường lửa KhoaVeyonBlock, tệp trợ lý, thư mục vcfg và ProgramData\KhoaVeyon, khóa Agent, giá trị LocalAccountTokenFilterPolicy, rồi tự xóa file .bat; Veyon không bị gỡ. Thêm `-purge` để xóa cả nhật ký và ảnh bằng chứng. Còn sót gì thì báo `INCOMPLETE` (mã 2) và ghi vào `C:\cmd\KhoaVeyonUninstall.log`. Máy giáo viên gỡ từ xa ở trang Tự động > “Gỡ KhoaVeyon khỏi máy học sinh” (chạy tách nền vì lệnh gỡ chính dịch vụ Agent đã gọi nó). Chưa thử trên Windows thật. Chưa thử trên Windows thật.
 
 Thư mục `lists` và `payload` đã kèm sẵn 4 file Excel mẫu và `KhoaVeyonServices.bat` của bạn.
 
@@ -705,3 +705,9 @@ Tối ưu nhỏ, không đổi hành vi: bảng Trạng thái máy dò cổng Ve
 
 ## 6.11.5
 - Thêm mục tác giả (Trần Mạc Tư Khoa) ở chân menu và trong README.
+
+## 6.12.0
+- Gỡ cài đặt đầy đủ: `-uninstall` gỡ mọi hạn chế, dịch vụ, tác vụ, quy tắc tường lửa, tệp trợ lý, khóa Agent; `-purge` xóa cả nhật ký và ảnh bằng chứng; báo `INCOMPLETE` (mã 2) nếu còn sót và khi đó không tự xóa file .bat.
+- Gỡ từ xa ở trang Tự động: mở khóa các hạn chế theo tài khoản trong phiên học sinh trước, chạy tách nền, không báo thành công giả với máy đang tắt, máy đã gỡ bị loại khỏi cập nhật và lịch tự động (bấm “Cài lại dịch vụ” để đưa trở lại).
+- Công tắc khẩn cấp trên máy học sinh: `C:\cmd\Emergency-Uninstall.bat soft|hard|resume`, hỏi mã cứu hộ riêng từng máy và từng chế độ (HMAC khóa Agent, có hiệu lực trong ngày, sai 5 lần thì dừng). Giáo viên lấy mã ở nút “Mã cứu hộ”. `soft` tắt hạn chế và dừng Agent, `hard` gỡ hẳn. Chưa thử trên Windows thật.
+- Sửa test: tiến trình con của test dùng UTF-8 (14 test fail do bảng mã cp1252 trên Windows).

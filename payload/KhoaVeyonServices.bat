@@ -8,7 +8,9 @@ REM                (also installs service KhoaVeyonAutoLog: activity log at ever
 REM                 Agent channel: the teacher PC controls this PC through that service, no
 REM                 Windows admin account / C$ share / remote Task Scheduler needed. Settings are in
 REM                 %ProgramFiles%\KhoaVeyon\agent.cfg, written by Setup-MayHocSinh.bat)
-REM  -uninstall    remove services, rules and app blocks
+REM  -uninstall    remove EVERYTHING KhoaVeyon added: restrictions, services, tasks, firewall rules,
+REM                helper files, agent key (Veyon itself stays). Add -purge to also delete logs + evidence,
+REM                -bg to run detached (used by the teacher PC). Reports INCOMPLETE (exit 2) if something is left.
 REM  -killapp      force close all open apps
 REM  -blockall     block all internet (LAN stays on)
 REM  -allowpage    block internet EXCEPT sites listed in AllowPage.xlsx
@@ -179,35 +181,89 @@ exit /b 0
 :UNINSTALL
 fltmc >nul 2>&1
 if errorlevel 1 (
-  powershell -NoProfile -Command "Start-Process '%SELF%' -ArgumentList '-uninstall' -Verb RunAs"
+  powershell -NoProfile -Command "Start-Process '%SELF%' -ArgumentList '%*' -Verb RunAs"
   exit /b
 )
-call "%SELF%" -allowall
-call "%SELF%" -weboff
-call "%SELF%" -unblockapp
-call "%SELF%" -activitylog-stop
-call "%SELF%" -lockapp-stop
-call "%SELF%" -lockall-stop
-call "%SELF%" -allowai
-call "%SELF%" -desklock-stop
+setlocal EnableDelayedExpansion
+REM Options (any order after -uninstall):  -bg = run detached (used by the teacher PC through the Agent, because this
+REM script removes the very service that started it);  -purge = also delete logs and the evidence folder.
+set "UN_BG=" & set "UN_PURGE=" & set "UN_QUIET="
+for %%A in (%2 %3 %4) do (
+  if /i "%%~A"=="-bg" set "UN_BG=1"
+  if /i "%%~A"=="-purge" set "UN_PURGE=1"
+  if /i "%%~A"=="-quiet" set "UN_QUIET=1"
+  if /i "%%~A"=="-detached" set "UN_QUIET=1"
+)
+if defined UN_BG if not defined UN_QUIET (
+  set "KV_SELF=%SELF%" & set "KV_ARGS=-uninstall -detached"
+  if defined UN_PURGE set "KV_ARGS=-uninstall -detached -purge"
+  powershell -NoProfile -ExecutionPolicy Bypass -Command "$r=Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{CommandLine=('cmd.exe /c \"\"'+$env:KV_SELF+'\" '+$env:KV_ARGS+'\"')}; if($r.ReturnValue -ne 0){ exit 1 }"
+  if errorlevel 1 (echo Could not start the detached uninstall. & exit /b 1)
+  echo Uninstall started in the background.
+  exit /b 0
+)
+set "KVLOG=C:\cmd\KhoaVeyonUninstall.log"
+echo ===== %DATE% %TIME% %COMPUTERNAME% -uninstall ===== >> "%KVLOG%"
+REM 1. Undo every restriction first, so the PC is back to normal even if a later step fails
+for %%M in (allowall weboff unblockapp activitylog-stop lockapp-stop lockall-stop allowai lockrun-stop unlock unmute) do (
+  call "%SELF%" -%%M >nul 2>&1
+  echo undo %%M rc=!errorlevel!>> "%KVLOG%"
+)
+call "%SELF%" -desklock-stop >nul 2>&1
+REM 2. Scheduled tasks created by KhoaVeyon (old and new versions)
+for %%T in (KhoaVeyonAutoLog KhoaVeyonLogon KhoaVeyonWatch KhoaVeyonWatchLogon KhoaVeyonClip KhoaVeyonExam KhoaVeyonStudent) do (
+  schtasks /delete /tn "%%T" /f >nul 2>&1
+)
+REM 3. Firewall rules we added (the Veyon rule itself belongs to Veyon and is left alone)
+for %%R in (KhoaVeyonBlock KhoaVeyonBlock6) do netsh advfirewall firewall delete rule name="%%R" >nul 2>&1
+REM 4. Stop helper processes (student helper, watcher) so their files can be deleted
+powershell -NoProfile -ExecutionPolicy Bypass -Command "Get-CimInstance Win32_Process -Filter \"Name='powershell.exe'\" | Where-Object { $_.CommandLine -match 'KhoaVeyon(Student|Watch)|kv(clip|exam|seat|shot|state)\.ps1' -and $_.ProcessId -ne $PID } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }" >nul 2>&1
+REM 5. Per-service entries
 for %%M in (blockall allowpage allowall webonly weboff blockapp unblockapp blockai allowai desklock-start desklock-stop) do (
   sc stop KhoaVeyonService_%%M >nul 2>&1
   sc delete KhoaVeyonService_%%M >nul 2>&1
 )
+REM 6. Files and folders KhoaVeyon created (the C:\cmd lists, vcfg, helper, outbox/state under ProgramData)
+if exist "C:\cmd\vcfg" rd /s /q "C:\cmd\vcfg" >nul 2>&1
+if exist "%ProgramData%\KhoaVeyon" rd /s /q "%ProgramData%\KhoaVeyon" >nul 2>&1
+for %%F in (Emergency-Uninstall.bat KhoaVeyonStudent.ps1 KhoaVeyonWatch.ps1 kvclip.ps1 kvexam.ps1 kvseat.ps1 kvshot.ps1 kvstate.ps1 KhoaVeyonService.log KhoaVeyonSetup.log KhoaVeyonAgent.cfg) do (
+  if exist "C:\cmd\%%F" del /f /q "C:\cmd\%%F" >nul 2>&1
+)
+REM 7. Registry value the setup added so the teacher PC could use C$ (removing it is safe: the Agent channel needs neither)
+reg delete "HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System" /v LocalAccountTokenFilterPolicy /f >nul 2>&1
+REM 8. Agent service last: it may be the process that started us
 sc stop KhoaVeyonAutoLog >nul 2>&1
 powershell -NoProfile -Command "try { (Get-Service KhoaVeyonAutoLog -ErrorAction Stop).WaitForStatus('Stopped', [TimeSpan]::FromSeconds(20)) } catch {}"
+taskkill /f /im KhoaVeyonAutoLog.exe >nul 2>&1
 sc delete KhoaVeyonAutoLog >nul 2>&1
 if exist "%ProgramFiles%\KhoaVeyon\KhoaVeyonAutoLog.exe" del /f /q "%ProgramFiles%\KhoaVeyon\KhoaVeyonAutoLog.exe" >nul 2>&1
 if exist "%ProgramFiles%\KhoaVeyon\agent.cfg" del /f /q "%ProgramFiles%\KhoaVeyon\agent.cfg" >nul 2>&1
-rd "%ProgramFiles%\KhoaVeyon" >nul 2>&1
-REM Old versions used a scheduled task with the same name: remove it too if it is still there
-schtasks /delete /tn "KhoaVeyonAutoLog" /f >nul 2>&1
-REM Give the evidence folder its normal (inherited) permissions back
-icacls "C:\Users\Public\KhoaVeyonEvidence" /reset /T /C >nul 2>&1
-call :LOGEVENT uninstall "Removed services (incl. KhoaVeyonAutoLog), rules and app blocks"
+rd /s /q "%ProgramFiles%\KhoaVeyon" >nul 2>&1
+REM Give the evidence folder its normal (inherited) permissions back; -purge deletes it
+if defined UN_PURGE (
+  rd /s /q "C:\Users\Public\KhoaVeyonEvidence" >nul 2>&1
+  rd /s /q "C:\cmd\log" >nul 2>&1
+) else (
+  icacls "C:\Users\Public\KhoaVeyonEvidence" /reset /T /C >nul 2>&1
+)
+REM 9. Report what is still there, so a half-done uninstall is never silent
+set "LEFT="
+for %%S in (KhoaVeyonAutoLog) do sc query %%S >nul 2>&1 && set "LEFT=!LEFT! service:%%S"
+for %%P in ("%ProgramFiles%\KhoaVeyon" "C:\cmd\vcfg" "%ProgramData%\KhoaVeyon") do if exist "%%~P" set "LEFT=!LEFT! folder:%%~P"
+if defined LEFT (
+  call :LOGEVENT uninstall "Uninstall INCOMPLETE, still present:!LEFT!"
+  echo Uninstall INCOMPLETE, still present:!LEFT!
+  echo Uninstall INCOMPLETE:!LEFT!>> "%KVLOG%"
+  if not defined UN_QUIET pause
+  exit /b 2
+)
+if not defined UN_PURGE call :LOGEVENT uninstall "Removed services (incl. KhoaVeyonAutoLog), tasks, rules, helper files and app blocks"
+if not defined UN_PURGE echo Uninstall OK>> "%KVLOG%"
 echo.
-echo Uninstall done.
-pause
+echo Uninstall done. Veyon itself was NOT removed.
+if not defined UN_QUIET pause
+REM Remove this script too (the (goto) trick lets a batch file delete itself)
+if exist "%~f0" (goto) 2>nul & del /f /q "%~f0" & exit /b 0
 exit /b 0
 
 :LOGEVENT

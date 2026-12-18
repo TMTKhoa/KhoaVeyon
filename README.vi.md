@@ -13,7 +13,7 @@
 
 **Tác giả:** Trần Mạc Tư Khoa
 
-**Phiên bản hiện tại: 6.11.5** (xem [kv/paths.py](kv/paths.py), biến `VERSION`, là nguồn số bản chính thức)
+**Phiên bản hiện tại: 6.12.0** (xem [kv/paths.py](kv/paths.py), biến `VERSION`, là nguồn số bản chính thức)
 
 ## Tính năng
 
